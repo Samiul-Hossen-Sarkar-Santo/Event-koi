@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizer Dashboard | Event Koi?!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="css/organizer.css">
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="organizer-header bg-white shadow-md rounded-lg p-6 mb-8 relative" style="z-index: 100;">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <a href="index.html" class="flex items-center space-x-3 mb-4 md:mb-0">
+                    <div class="w-10 h-10 bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-network-wired text-white text-lg"></i>
+                    </div>
+                    <span class="text-3xl font-bold text-purple-700 tracking-tight">Event Koi?! <span class="text-purple-700">[Organizer]</span></span>
+                </a>
+                <div class="flex items-center space-x-4">
+                    <span class="font-semibold">Welcome, <span data-user-name>Organizer</span>!</span>
+                    <!-- Notification Bell -->
+                    <div class="relative" style="z-index: 9999;">
+                        <button id="notificationBell" class="p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-full relative">
+                            <i class="fas fa-bell text-xl"></i>
+                            <span id="notificationCount" class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center hidden">0</span>
+                        </button>
+                        <!-- Notification Dropdown -->
+                        <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border z-[9999] max-h-96 overflow-hidden">
+                            <div class="p-3 border-b flex justify-between items-center bg-gray-50">
+                                <span class="font-semibold text-gray-800">Notifications</span>
+                                <button id="markAllReadBtn" class="text-xs text-purple-600 hover:text-purple-800">Mark all read</button>
+                            </div>
+                            <div id="notificationList" class="max-h-72 overflow-y-auto">
+                                <div class="p-4 text-center text-gray-500">Loading...</div>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="logoutBtn"
+                        class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-3 px-4 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Organizer Section -->
+        <section class="bg-white shadow-md rounded-lg p-6">
+            <div class="flex flex-col md:flex-row gap-8">
+                <!-- Sidebar -->
+                <aside class="w-full md:w-1/4">
+                    <div class="organizer-sidebar bg-gradient-to-br from-gray-50 to-purple-50 rounded-lg p-6 mb-6 text-center md:text-left border border-purple-100">
+                        <div class="flex flex-col md:flex-row items-center mb-4">
+                            <div
+                                class="relative w-20 h-20 rounded-full bg-gradient-to-br from-purple-100 to-purple-200 flex items-center justify-center text-purple-600 text-3xl font-bold mr-0 md:mr-4 mb-4 md:mb-0 border-2 border-purple-300">
+                                <span data-user-initial>O</span>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-semibold" data-user-name>Organizer</h2>
+                                <p class="text-gray-600" data-user-email>organizer@example.com</p>
+                            </div>
+                        </div>
+                        <nav class="space-y-2">
+                            <button
+                                class="w-full text-left p-3 rounded-lg hover:bg-purple-100 flex items-center org-tab-btn active-tab"
+                                data-tab="dashboard">
+                                <i class="fas fa-tachometer-alt w-6 text-center mr-3 text-purple-600"></i> Dashboard
+                            </button>
+                            <button
+                                class="w-full text-left p-3 rounded-lg hover:bg-purple-100 flex items-center justify-between org-tab-btn"
+                                data-tab="events">
+                                <div class="flex items-center">
+                                    <i class="fas fa-calendar-plus w-6 text-center mr-3 text-purple-600"></i> My Events
+                                </div>
+                            </button>
+                            <button
+                                class="w-full text-left p-3 rounded-lg hover:bg-purple-100 flex items-center justify-between org-tab-btn"
+                                data-tab="inquiries">
+                                <div class="flex items-center">
+                                    <i class="fas fa-handshake w-6 text-center mr-3 text-purple-600"></i>
+                                    <span>Sponsor Inquiries</span>
+                                </div>
+                                <span id="inquiries-badge" class="bg-purple-500 text-white text-xs rounded-full h-5 min-w-5 px-1.5 flex items-center justify-center font-bold" style="display: none;">0</span>
+                            </button>
+                            <button
+                                class="w-full text-left p-3 rounded-lg hover:bg-purple-100 flex items-center justify-between org-tab-btn"
+                                data-tab="questions">
+                                <div class="flex items-center">
+                                    <i class="fas fa-question-circle w-6 text-center mr-3 text-purple-600"></i>
+                                    <span>Questions</span>
+                                </div>
+                                <span id="questions-badge" class="bg-purple-500 text-white text-xs rounded-full h-5 min-w-5 px-1.5 flex items-center justify-center font-bold" style="display: none;">0</span>
+                            </button>
+                            <button
+                                class="w-full text-left p-3 rounded-lg hover:bg-purple-100 flex items-center justify-between org-tab-btn"
+                                data-tab="notices">
+                                <div class="flex items-center">
+                                    <i class="fas fa-bell w-6 text-center mr-3 text-purple-600"></i>
+                                    <span>Notices</span>
+                                </div>
+                                <span id="notices-badge" class="bg-purple-500 text-white text-xs rounded-full h-5 min-w-5 px-1.5 flex items-center justify-center font-bold" style="display: none;">0</span>
+                            </button>
+
+                            <a href="event_creation.html"
+                                class="w-full text-left p-3 rounded-lg hover:bg-purple-100 flex items-center text-purple-700 font-medium">
+                                <i class="fas fa-plus w-6 text-center mr-3 text-purple-600"></i> Create Event
+                            </a>
+
+                        </nav>
+                    </div>
+                </aside>
+
+                <!-- Main Content -->
+                <main class="w-full md:w-3/4">
+                    <!-- Dashboard Tab -->
+                    <div id="dashboard" class="org-tab-content active">
+                        <h2 class="text-2xl font-bold mb-6 text-gray-800">Dashboard Overview</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                            <div class="dashboard-stat-card bg-gradient-to-r from-gray-600 to-gray-700 text-white p-6 rounded-lg shadow-lg">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-gray-200">Total Events</p>
+                                        <p class="text-3xl font-bold" id="total-events-count">12</p>
+                                    </div>
+                                    <i class="fas fa-calendar-check text-4xl text-gray-300"></i>
+                                </div>
+                            </div>
+                            <div class="dashboard-stat-card bg-gradient-to-r from-purple-500 to-purple-600 text-white p-6 rounded-lg shadow-lg">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-purple-100">Active Events</p>
+                                        <p class="text-3xl font-bold" id="active-events-count">5</p>
+                                    </div>
+                                    <i class="fas fa-play-circle text-4xl text-purple-200"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Analytics Section -->
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                            <!-- Events Analytics Chart -->
+                            <div class="analytics-section lg:col-span-2 bg-white p-6 rounded-lg shadow-md border border-purple-100">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-lg font-semibold text-gray-800">Events Over Time</h3>
+                                    <div class="flex items-center space-x-2 text-sm text-gray-500">
+                                        <div class="w-3 h-3 bg-purple-500 rounded-full"></div>
+                                        <span>Events Created</span>
+                                    </div>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="eventsChart" width="400" height="200"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- Quick Stats -->
+                            <div class="space-y-4">
+                                <div class="quick-stat-card bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg border border-purple-200">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="text-purple-600 text-sm font-medium">This Month</p>
+                                            <p class="text-2xl font-bold text-purple-800" id="monthly-events">3</p>
+                                        </div>
+                                        <i class="fas fa-calendar-plus text-purple-500 text-2xl"></i>
+                                    </div>
+                                </div>
+                                <div class="quick-stat-card bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg border border-blue-200">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="text-blue-600 text-sm font-medium">Page Views</p>
+                                            <p class="text-2xl font-bold text-blue-800" id="total-views">0</p>
+                                        </div>
+                                        <i class="fas fa-eye text-blue-500 text-2xl"></i>
+                                    </div>
+                                </div>
+                                <div class="quick-stat-card bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg border border-green-200">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="text-green-600 text-sm font-medium">Registration Clicks</p>
+                                            <p class="text-2xl font-bold text-green-800" id="total-clicks">0</p>
+                                        </div>
+                                        <i class="fas fa-mouse-pointer text-green-500 text-2xl"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Category Analytics -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                            <!-- Events by Category Chart -->
+                            <div class="analytics-section bg-white p-6 rounded-lg shadow-md border border-purple-100">
+                                <h3 class="text-lg font-semibold mb-4 text-gray-800">Events by Category</h3>
+                                <div class="chart-container">
+                                    <canvas id="attendeesChart" width="400" height="200"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- Recent Activity -->
+                            <div class="analytics-section bg-white p-6 rounded-lg shadow-md border border-purple-100">
+                                <h3 class="text-lg font-semibold mb-4 text-gray-800">Recent Activity</h3>
+                                <div class="space-y-3" id="recent-activity">
+                                    <!-- Loading placeholder -->
+                                    <div class="activity-item flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                                        <div class="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
+                                            <i class="fas fa-spinner fa-spin text-gray-400 text-sm"></i>
+                                        </div>
+                                        <div class="flex-1">
+                                            <p class="text-sm font-medium text-gray-500">Loading recent activity...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Events Tab -->
+                    <div id="events" class="org-tab-content">
+                        <h2 class="text-2xl font-bold mb-6 text-gray-800">My Events</h2>
+
+                        <!-- Search and Filter for Organizer Events -->
+                        <div class="bg-white p-4 rounded-lg border mb-6">
+                            <div class="flex flex-col md:flex-row gap-4 items-center">
+                                <div class="flex-1">
+                                    <div class="relative">
+                                        <input type="text" id="organizer-events-search"
+                                            placeholder="Search your events by title, category, or location..."
+                                            class="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                                        <i class="fas fa-search absolute right-3 top-3 text-gray-400"></i>
+                                    </div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <select id="organizer-events-category-filter"
+                                        class="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                                        <option value="all">All Categories</option>
+                                        <option value="hackathon">Hackathon</option>
+                                        <option value="workshop">Workshop</option>
+                                        <option value="conference">Conference</option>
+                                        <option value="networking">Networking</option>
+                                        <option value="cultural">Cultural</option>
+                                        <option value="sports">Sports</option>
+                                        <option value="other">Other</option>
+                                    </select>
+                                    <select id="organizer-events-status-filter"
+                                        class="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                                        <option value="all">All Statuses</option>
+                                        <option value="active">Active</option>
+                                        <option value="suspended">Suspended</option>
+                                        <option value="past">Past</option>
+                                    </select>
+                                    <button id="organizer-events-clear-filter"
+                                        class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg text-sm">
+                                        <i class="fas fa-times mr-1"></i>Clear
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-6 flex flex-wrap items-center justify-between">
+                            <div class="flex space-x-2 mb-4 md:mb-0">
+                                <button class="px-4 py-2 bg-purple-600 text-white rounded-lg event-mgmt-tab-btn active"
+                                    data-tab="active-events">Active</button>
+                                <button
+                                    class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 event-mgmt-tab-btn"
+                                    data-tab="past-events">Past</button>
+                            </div>
+                            <a href="event_creation.html"
+                                class="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded-lg">
+                                <i class="fas fa-plus mr-2"></i> Create New Event
+                            </a>
+                        </div>
+
+                        <!-- Active Events -->
+                        <div id="active-events" class="event-mgmt-tab-content active">
+                            <div class="space-y-4">
+                                <div class="text-center py-8">
+                                    <div
+                                        class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-500 mx-auto">
+                                    </div>
+                                    <p class="mt-4 text-gray-500">Loading your events...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Past Events -->
+                        <div id="past-events" class="event-mgmt-tab-content">
+                            <div class="space-y-4">
+                                <div class="text-center py-8">
+                                    <p class="text-gray-500">Loading past events...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sponsor Inquiries Tab -->
+                    <div id="inquiries" class="org-tab-content">
+                        <div class="flex flex-wrap justify-between items-center mb-6">
+                            <h2 class="text-2xl font-bold text-gray-800">Sponsor Inquiries</h2>
+                            <label class="flex items-center cursor-pointer">
+                                <input type="checkbox" id="showArchivedInquiries" class="sr-only peer">
+                                <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                                <span class="ms-3 text-sm font-medium text-gray-700">Show Archived</span>
+                            </label>
+                        </div>
+                        <div id="sponsor-inquiries-list" class="space-y-4">
+                            <div class="text-center py-8">
+                                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-500 mx-auto">
+                                </div>
+                                <p class="mt-4 text-gray-500">Loading sponsor inquiries...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Questions Tab -->
+                    <div id="questions" class="org-tab-content">
+                        <div class="flex flex-wrap justify-between items-center mb-6">
+                            <h2 class="text-2xl font-bold text-gray-800">Event Questions</h2>
+                            <label class="flex items-center cursor-pointer">
+                                <input type="checkbox" id="showArchivedQuestions" class="sr-only peer">
+                                <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                                <span class="ms-3 text-sm font-medium text-gray-700">Show Archived</span>
+                            </label>
+                        </div>
+                        <div id="questions-list" class="space-y-4">
+                            <div class="text-center py-8">
+                                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-500 mx-auto">
+                                </div>
+                                <p class="mt-4 text-gray-500">Loading questions...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Analytics Tab -->
+                    <div id="analytics" class="org-tab-content">
+
+                    </div>
+
+                    <!-- Notices Tab -->
+                    <div id="notices" class="org-tab-content">
+                        <h2 class="text-2xl font-bold mb-6 text-gray-800 flex items-center">
+                            <i class="fas fa-bell text-purple-500 mr-3"></i>
+                            Notifications
+                        </h2>
+                        
+                        <!-- Filter buttons -->
+                        <div class="mb-6 flex flex-wrap gap-2">
+                            <button onclick="filterOrgNotices('all')" class="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 org-filter-btn active" data-filter="all">
+                                <i class="fas fa-list mr-1"></i>All
+                            </button>
+                            <button onclick="filterOrgNotices('low')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 org-filter-btn" data-filter="low">
+                                <i class="fas fa-info-circle mr-1 text-blue-500"></i>Information
+                            </button>
+                            <button onclick="filterOrgNotices('normal')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 org-filter-btn" data-filter="normal">
+                                <i class="fas fa-check-square mr-1 text-green-500"></i>Good News
+                            </button>
+                            <button onclick="filterOrgNotices('high')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 org-filter-btn" data-filter="high">
+                                <i class="fas fa-exclamation-triangle mr-1 text-yellow-500"></i>Warning
+                            </button>
+                            <button onclick="filterOrgNotices('urgent')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 org-filter-btn" data-filter="urgent">
+                                <i class="fas fa-fire mr-1 text-red-500"></i>Urgent
+                            </button>
+                        </div>
+                        
+                        <div id="notices-list" class="space-y-4">
+                            <div class="text-center py-8">
+                                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-500 mx-auto">
+                                </div>
+                                <p class="mt-4 text-gray-500">Loading notifications...</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Mark all as read button -->
+                        <div class="mt-6 text-center">
+                            <button onclick="markAllOrgNoticesRead()" class="px-6 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600">
+                                <i class="fas fa-check-double mr-2"></i>Mark All as Read
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Notification Detail Modal -->
+                    <div id="notificationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+                        <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[80vh] overflow-hidden">
+                            <div id="notificationModalHeader" class="p-4 border-b flex justify-between items-center">
+                                <h3 id="notificationModalTitle" class="text-xl font-bold text-gray-800"></h3>
+                                <button onclick="closeNotificationModal()" class="text-gray-500 hover:text-gray-700">
+                                    <i class="fas fa-times text-xl"></i>
+                                </button>
+                            </div>
+                            <div class="p-6 overflow-y-auto max-h-[60vh]">
+                                <div id="notificationModalPriority" class="mb-4"></div>
+                                <p id="notificationModalMessage" class="text-gray-700 whitespace-pre-wrap"></p>
+                                <div id="notificationModalTime" class="mt-4 text-sm text-gray-500"></div>
+                            </div>
+                            <div class="p-4 border-t bg-gray-50 flex justify-end gap-2">
+                                <button id="notificationModalMarkRead" onclick="markAndCloseNotification()" class="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600">
+                                    <i class="fas fa-check mr-1"></i>Mark as Read
+                                </button>
+                                <button onclick="closeNotificationModal()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300">
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </main>
+            </div>
+        </section>
+    </div>
+    <script src="js/organizer.js"></script>
+    <script src="js/notifications.js"></script>
+    <script src="js/script.js"></script>
+</body>
+
+</html>

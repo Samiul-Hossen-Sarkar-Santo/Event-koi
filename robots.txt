@@ -1,0 +1,20 @@
+# robots.txt for Event Koi
+User-agent: *
+Allow: /
+
+# Sitemap
+Sitemap: https://eventkoi.com/sitemap.xml
+
+# Disallow admin and user-specific pages from indexing
+Disallow: /admin.html
+Disallow: /admin-portal.html
+Disallow: /organizer.html
+Disallow: /user.html
+Disallow: /login_signup.html
+Disallow: /event_creation.html
+Disallow: /event_edit.html
+
+# Allow event pages and main content
+Allow: /index.html
+Allow: /events.html
+Allow: /event_page.html

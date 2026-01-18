@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discover Events | Event Koi?!</title>
+    
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="Browse and discover events - hackathons, workshops, seminars, competitions, networking events, and more. Filter by category, date, and location.">
+    <meta name="keywords" content="events, hackathons, workshops, seminars, competitions, networking, discover events, find events">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://eventkoi.com/events.html">
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://eventkoi.com/events.html">
+    <meta property="og:title" content="Discover Events | Event Koi?!">
+    <meta property="og:description" content="Browse and discover events - hackathons, workshops, seminars, competitions, and more.">
+    <meta property="og:image" content="https://eventkoi.com/images/og-image.png">
+    <meta property="og:site_name" content="Event Koi">
+    
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Discover Events | Event Koi?!">
+    <meta name="twitter:description" content="Browse and discover events - hackathons, workshops, seminars, competitions, and more.">
+    <meta name="twitter:image" content="https://eventkoi.com/images/og-image.png">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/category-manager.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'gray-850': '#1f2937',
+                        'gray-750': '#374151',
+                        'gray-650': '#4b5563',
+                        'charcoal': '#2d3748',
+                        'steel': '#4a5568',
+                        'platinum': '#718096',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 text-gray-800 smooth-transition">
+    <!-- Navigation -->
+    <div id="shared-navbar"></div>
+
+    <!-- Page Header -->
+    <section class="bg-white py-8 shadow-sm">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                <div>
+                    <h1 class="text-3xl font-bold text-gray-900 mb-2">Discover Opportunities</h1>
+                    <p class="text-gray-600">Explore meaningful events and professional connections</p>
+                </div>
+                <div class="flex items-center space-x-4 mt-4 md:mt-0">
+                    <span class="text-sm text-gray-500" id="events-count">Loading events...</span>
+                    
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Search and Advanced Filters -->
+    <section class="bg-white py-6 border-b border-gray-200">
+        <div class="container mx-auto px-4">
+            <!-- Search Bar -->
+            <div class="mb-6">
+                <div class="relative">
+                    <input type="text" id="search-input" placeholder="Search events by title, description, or organizer..." 
+                           class="w-full py-3 px-4 pr-12 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:border-gray-500 bg-gray-50 text-gray-900">
+                    <button id="search-button" class="absolute right-3 top-3 text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Category Filters -->
+            <div class="mb-6">
+                <h3 class="text-sm font-semibold text-gray-700 mb-3">Categories</h3>
+                <div class="flex flex-wrap gap-2" id="category-filters">
+                    <!-- Category filter buttons will be loaded dynamically -->
+                    <div class="text-center text-gray-500">
+                        <i class="fas fa-spinner fa-spin mr-2"></i>
+                        Loading filters...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Advanced Filters -->
+            <div class="border-t border-gray-200 pt-6">
+                <button id="advanced-filters-toggle" class="flex items-center space-x-2 text-gray-600 hover:text-gray-800 font-semibold mb-4">
+                    <i class="fas fa-sliders-h"></i>
+                    <span>Advanced Filters</span>
+                    <i class="fas fa-chevron-down transform transition-transform" id="advanced-filters-icon"></i>
+                </button>
+
+                <div id="advanced-filters" class="hidden">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <!-- Date Range -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">Date Range</label>
+                            <div class="space-y-2">
+                                <input type="date" id="date-from" class="w-full py-2 px-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm">
+                                <input type="date" id="date-to" class="w-full py-2 px-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm">
+                            </div>
+                        </div>
+
+                        <!-- Location Type -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">Location</label>
+                            <select id="location-filter" class="w-full py-2 px-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm">
+                                <option value="all">All Locations</option>
+                                <option value="online">Online Only</option>
+                                <option value="offline">In-Person Only</option>
+                            </select>
+                        </div>
+
+                        <!-- Event Status -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">Status</label>
+                            <select id="status-filter" class="w-full py-2 px-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm">
+                                <option value="all">All Events</option>
+                                <option value="upcoming">Upcoming</option>
+                                <option value="ongoing">Ongoing</option>
+                                <option value="past">Past Events</option>
+                            </select>
+                        </div>
+
+                        <!-- Sort By -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">Sort By</label>
+                            <select id="sort-filter" class="w-full py-2 px-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm">
+                                <option value="date">Event Date</option>
+                                <option value="popularity">Most Popular</option>
+                                <option value="newest">Newest First</option>
+                                <option value="alphabetical">Alphabetical</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 flex justify-end space-x-3">
+                        <button id="clear-filters" class="bg-gray-200 hover:bg-gray-300 py-2 px-4 rounded-lg text-gray-700 font-semibold">
+                            Clear Filters
+                        </button>
+                        <button id="apply-filters" class="bg-gradient-to-r from-gray-700 to-gray-800 text-white hover:from-gray-800 hover:to-gray-900 py-2 px-4 rounded-lg font-semibold">
+                            Apply Filters
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Events List -->
+    <section class="py-8">
+        <div class="container mx-auto px-4">
+            <!-- Loading State -->
+            <div id="loading-state" class="text-center py-12">
+                <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-gray-600"></div>
+                <p class="mt-4 text-gray-600">Loading events...</p>
+            </div>
+
+            <!-- No Events State -->
+            <div id="no-events-state" class="hidden text-center py-12">
+                <i class="fas fa-calendar-times text-6xl text-gray-400 mb-4"></i>
+                <h3 class="text-xl font-semibold text-gray-600 mb-2">No events found</h3>
+                <p class="text-gray-500">Try adjusting your search criteria or filters</p>
+            </div>
+
+            <!-- Events Grid -->
+            <div id="events-container" class="hidden">
+                <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Dynamic event cards will be injected here -->
+                </div>
+
+                <!-- Pagination -->
+                <div id="pagination" class="mt-8 flex justify-center">
+                    <nav class="flex items-center space-x-2">
+                        <button id="prev-page" class="px-3 py-2 rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-100" disabled>
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <div id="page-numbers" class="flex space-x-1">
+                            <!-- Page numbers will be dynamically generated -->
+                        </div>
+                        <button id="next-page" class="px-3 py-2 rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-100">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Event Details Modal -->
+    <div id="event-modal" class="hidden fixed inset-0 z-50 overflow-y-auto">
+        <div class="flex items-center justify-center min-h-screen px-4">
+            <div class="fixed inset-0 bg-black opacity-50"></div>
+            <div class="relative bg-white rounded-lg max-w-4xl w-full max-h-screen overflow-y-auto">
+                <!-- Modal content will be dynamically populated -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div id="shared-footer"></div>
+
+    <!-- Sanitization Utility (XSS Protection) -->
+    <script src="js/utils/sanitize.js"></script>
+    <script src="js/shared-components.js"></script>
+    <script src="js/events.js"></script>
+</body>
+</html>

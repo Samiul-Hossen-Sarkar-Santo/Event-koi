@@ -147,6 +147,65 @@ router.put('/user-profile', isAuthenticated, async (req, res) => {
   }
 });
 
+// PUT /users/change-password - Change user password
+const bcrypt = require('bcrypt');
+
+router.put('/change-password', isAuthenticated, async (req, res) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+    
+    // Validate input
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ message: 'All fields are required' });
+    }
+    
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ message: 'New passwords do not match' });
+    }
+    
+    if (newPassword.length < 8) {
+      return res.status(400).json({ message: 'Password must be at least 8 characters' });
+    }
+    
+    // Check password complexity
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/;
+    if (!passwordRegex.test(newPassword)) {
+      return res.status(400).json({ message: 'Password must contain uppercase, lowercase, and number' });
+    }
+    
+    // Get user with password
+    const user = await User.findById(req.session.userId);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
+    // Verify current password
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ message: 'Current password is incorrect' });
+    }
+    
+    // Check if new password is same as current
+    const isSamePassword = await bcrypt.compare(newPassword, user.password);
+    if (isSamePassword) {
+      return res.status(400).json({ message: 'New password must be different from current password' });
+    }
+    
+    // Hash new password
+    const salt = await bcrypt.genSalt(12);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+    
+    // Update password
+    user.password = hashedPassword;
+    await user.save();
+    
+    res.json({ message: 'Password changed successfully' });
+  } catch (err) {
+    console.error('Error changing password:', err);
+    sendError(res, 500, 'Error changing password', err);
+  }
+});
+
 // GET /users/favorites - Get user's favorite events
 router.get('/favorites', isAuthenticated, async (req, res) => {
   try {
@@ -156,7 +215,12 @@ router.get('/favorites', isAuthenticated, async (req, res) => {
       select: 'title date time location category coverImage description externalRegistrationUrl'
     });
 
-    res.json(user.favoriteEvents || []);
+    // Sort favorites chronologically by event date (upcoming first)
+    const sortedFavorites = (user.favoriteEvents || []).sort((a, b) => {
+      return new Date(a.date) - new Date(b.date);
+    });
+
+    res.json(sortedFavorites);
   } catch (err) {
     console.error('Error fetching favorites:', err);
     sendError(res, 500, 'Error fetching favorites', err);

@@ -442,6 +442,9 @@ document.addEventListener('DOMContentLoaded', function () {
         populateGallerySection(event.gallery);
         populateFAQSection(event.faqs);
         populateSponsorsSection(event.sponsors);
+        
+        // Load public Q&A for this event
+        loadPublicQnA(event._id);
     }
 
     // Initialize social media sharing
@@ -1282,5 +1285,89 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
     }
+
+    /**
+     * Loads and displays public Q&A for the event
+     * @param {string} eventId - The event ID
+     */
+    async function loadPublicQnA(eventId) {
+        const qnaSection = document.getElementById('community-qna');
+        const qnaContainer = document.getElementById('public-qna-container');
+        const noQnaMessage = document.getElementById('no-public-qna');
+
+        if (!qnaSection || !qnaContainer) return;
+
+        try {
+            const response = await fetch(`/events/${eventId}/public-qna`);
+            
+            if (!response.ok) {
+                console.error('Failed to load public Q&A');
+                return;
+            }
+
+            const data = await response.json();
+
+            if (data.questions && data.questions.length > 0) {
+                // Show the section
+                qnaSection.classList.remove('hidden');
+                noQnaMessage.classList.add('hidden');
+                qnaContainer.classList.remove('hidden');
+
+                qnaContainer.innerHTML = data.questions.map(q => {
+                    const hasEdits = q.editHistory && q.editHistory.length > 0;
+                    const editIndicator = hasEdits 
+                        ? `<span class="text-xs text-gray-400 ml-2" title="This answer has been edited"><i class="fas fa-edit"></i> edited</span>` 
+                        : '';
+                    
+                    const answeredDate = q.answeredAt 
+                        ? new Date(q.answeredAt).toLocaleDateString('en-US', { 
+                            year: 'numeric', 
+                            month: 'short', 
+                            day: 'numeric' 
+                          })
+                        : '';
+
+                    return `
+                        <div class="bg-gray-50 rounded-lg p-6 border border-gray-200">
+                            <div class="flex items-start gap-4">
+                                <div class="flex-shrink-0">
+                                    <div class="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center">
+                                        <i class="fas fa-user text-gray-500"></i>
+                                    </div>
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex items-center gap-2 mb-2">
+                                        <span class="text-sm text-gray-600">${q.askedBy}</span>
+                                        <span class="text-xs text-gray-400">asked</span>
+                                    </div>
+                                    <p class="text-gray-800 font-medium mb-4">${q.question}</p>
+                                    
+                                    <div class="bg-white rounded-lg p-4 border-l-4 border-gray-700">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <span class="text-sm font-medium text-gray-700">
+                                                <i class="fas fa-reply text-gray-500 mr-1"></i> Organizer Response
+                                            </span>
+                                            ${editIndicator}
+                                        </div>
+                                        <p class="text-gray-700">${q.answer}</p>
+                                        ${answeredDate ? `<p class="text-xs text-gray-400 mt-2">${answeredDate}</p>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                // No public Q&A, keep section hidden
+                qnaSection.classList.add('hidden');
+            }
+        } catch (error) {
+            console.error('Error loading public Q&A:', error);
+            qnaSection.classList.add('hidden');
+        }
+    }
+
+    // Make loadPublicQnA globally available for use after event load
+    window.loadPublicQnA = loadPublicQnA;
 
 });

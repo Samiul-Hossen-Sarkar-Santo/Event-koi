@@ -148,6 +148,27 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: ['none', 'verified', 'restricted', 'revoked'],
     default: 'none'
+  },
+  
+  // Account lockout fields
+  failedLoginAttempts: {
+    type: Number,
+    default: 0
+  },
+  lockoutUntil: {
+    type: Date,
+    default: null
+  },
+  lastFailedLogin: {
+    type: Date
+  },
+  
+  // Password reset fields
+  resetPasswordToken: {
+    type: String
+  },
+  resetPasswordExpires: {
+    type: Date
   }
 }, {
   timestamps: true

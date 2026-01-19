@@ -720,11 +720,29 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const isArchived = question.status === 'archived';
             const isAnswered = question.answeredAt;
+            const isPublic = question.isPublic;
             const statusBadge = isArchived ?
                 '<span class="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">Archived</span>' :
                 isAnswered ? 
                 '<span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">Answered</span>' : 
                 '<span class="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded-full">Pending</span>';
+
+            // Public visibility toggle for answered questions
+            const publicToggle = isAnswered && !isArchived ? `
+                <div class="mt-3 p-3 bg-gray-50 rounded-lg flex items-center justify-between">
+                    <div>
+                        <span class="text-sm font-medium text-gray-700">
+                            <i class="fas fa-globe mr-1"></i> Public Q&A
+                        </span>
+                        <p class="text-xs text-gray-500">Show this Q&A on the event page for all visitors</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" class="sr-only peer" ${isPublic ? 'checked' : ''} 
+                               onchange="toggleQuestionPublic('${question._id}', this.checked)">
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-gray-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+                    </label>
+                </div>
+            ` : '';
 
             return `
                 <div class="bg-white border rounded-lg p-6 shadow-sm ${isArchived ? 'opacity-60 border-gray-300' : ''}">
@@ -734,19 +752,29 @@ document.addEventListener('DOMContentLoaded', function() {
                             <p class="text-sm text-gray-600">For: ${question.eventTitle}</p>
                             <p class="text-sm text-gray-500">Asked: ${submittedDate}</p>
                         </div>
-                        ${statusBadge}
+                        <div class="flex items-center gap-2">
+                            ${isPublic ? '<span class="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full"><i class="fas fa-globe mr-1"></i>Public</span>' : ''}
+                            ${statusBadge}
+                        </div>
                     </div>
                     <div class="mb-4">
                         <p class="text-sm text-gray-600 mb-2"><strong>Email:</strong> ${question.email}</p>
                         <p class="text-sm text-gray-700"><strong>Question:</strong></p>
                         <p class="text-sm text-gray-600 mt-1 p-3 bg-gray-50 rounded">${question.question}</p>
                         ${question.answer ? `
-                            <p class="text-sm text-gray-700 mt-3"><strong>Your Answer:</strong></p>
-                            <p class="text-sm text-green-700 mt-1 p-3 bg-green-50 rounded">${question.answer}</p>
+                            <div class="mt-3">
+                                <p class="text-sm text-gray-700 flex items-center gap-2">
+                                    <strong>Your Answer:</strong>
+                                    ${question.editHistory && question.editHistory.length > 0 ? 
+                                        `<span class="text-xs text-gray-400" title="Edited ${question.editHistory.length} time(s)"><i class="fas fa-edit"></i> edited</span>` : ''}
+                                </p>
+                                <p class="text-sm text-green-700 mt-1 p-3 bg-green-50 rounded">${question.answer}</p>
+                            </div>
                         ` : ''}
                     </div>
+                    ${publicToggle}
                     ${isArchived ? `
-                        <div class="flex flex-wrap gap-2">
+                        <div class="flex flex-wrap gap-2 mt-4">
                             <button onclick="restoreQuestion('${question._id}')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm">
                                 <i class="fas fa-undo mr-1"></i>Restore
                             </button>
@@ -758,7 +786,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <textarea id="answer-${question._id}" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent" placeholder="Type your response here..."></textarea>
                             </div>
                         ` : ''}
-                        <div class="flex flex-wrap gap-2">
+                        <div class="flex flex-wrap gap-2 mt-4">
                             <a href="mailto:${question.email}?subject=Re: Question about ${question.eventTitle}" 
                                class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded text-sm">
                                 <i class="fas fa-envelope mr-1"></i>Email Directly
@@ -1024,6 +1052,66 @@ document.addEventListener('DOMContentLoaded', function() {
             alert('An error occurred while archiving question.');
         }
     };
+
+    window.toggleQuestionPublic = async function(questionId, isPublic) {
+        try {
+            const response = await fetch(`/events/questions/${questionId}/toggle-public`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                credentials: 'include',
+                body: JSON.stringify({ isPublic })
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                // Show a subtle notification instead of alert
+                const message = isPublic 
+                    ? 'This Q&A is now visible on the event page.' 
+                    : 'This Q&A is now private.';
+                showToast(message, isPublic ? 'success' : 'info');
+            } else {
+                const error = await response.json();
+                showToast(error.message || 'Failed to update visibility.', 'error');
+                // Revert the checkbox state
+                const showArchived = document.getElementById('showArchivedQuestions')?.checked || false;
+                loadQuestions(showArchived);
+            }
+        } catch (error) {
+            console.error('Error toggling question visibility:', error);
+            showToast('An error occurred while updating visibility.', 'error');
+            // Revert the checkbox state
+            const showArchived = document.getElementById('showArchivedQuestions')?.checked || false;
+            loadQuestions(showArchived);
+        }
+    };
+
+    // Simple toast notification function
+    function showToast(message, type = 'info') {
+        // Remove any existing toast
+        const existingToast = document.querySelector('.toast-notification');
+        if (existingToast) existingToast.remove();
+
+        const toast = document.createElement('div');
+        toast.className = 'toast-notification fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 transition-all transform translate-y-0';
+        
+        const colors = {
+            success: 'bg-green-600 text-white',
+            error: 'bg-red-600 text-white',
+            info: 'bg-gray-700 text-white'
+        };
+        toast.className += ` ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        
+        document.body.appendChild(toast);
+        
+        // Auto-remove after 3 seconds
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
 
     // Sponsor inquiry management functions
     window.updateInquiryStatus = async function(inquiryId, status) {

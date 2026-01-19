@@ -304,3 +304,92 @@ button:hover, .btn:hover {
         padding: 3rem 0;
     }
 }
+
+/* ===========================================
+   Tablet-Specific Improvements (768px - 1024px)
+   =========================================== */
+@media (min-width: 768px) and (max-width: 1023px) {
+    .container {
+        padding-left: 1.5rem;
+        padding-right: 1.5rem;
+    }
+    
+    .hero-title {
+        font-size: 2.5rem;
+    }
+    
+    .hero-subtitle {
+        font-size: 1.125rem;
+    }
+    
+    /* Better grid on tablets */
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    /* Adjust card sizes */
+    .category-card {
+        padding: 1.25rem;
+    }
+}
+
+/* ===========================================
+   Mobile-Specific Improvements
+   =========================================== */
+@media (max-width: 767px) {
+    /* Better touch targets */
+    button, 
+    a.btn,
+    .category-filter {
+        min-height: 44px;
+    }
+    
+    /* Improved spacing on mobile */
+    .container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+    
+    /* Hero section adjustments */
+    .hero-title {
+        font-size: 1.75rem;
+        line-height: 1.2;
+    }
+    
+    .hero-subtitle {
+        font-size: 1rem;
+    }
+    
+    /* Better category filter scrolling */
+    .category-filters-container {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+    
+    .category-filters-container::-webkit-scrollbar {
+        display: none;
+    }
+    
+    /* Stack form elements */
+    .search-form {
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+    
+    .search-form input,
+    .search-form button {
+        width: 100%;
+    }
+    
+    /* Footer improvements */
+    .footer-grid {
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+    
+    .footer-social {
+        justify-content: center;
+    }
+}

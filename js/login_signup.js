@@ -400,6 +400,100 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     };
 
+    // --- Forgot Password Functionality ---
+    const forgotPasswordLink = document.getElementById('forgot-password-link');
+    const forgotPasswordModal = document.getElementById('forgot-password-modal');
+    const closeForgotModal = document.getElementById('close-forgot-modal');
+    const forgotPasswordForm = document.getElementById('forgot-password-form');
+    const forgotFormContainer = document.getElementById('forgot-password-form-container');
+    const forgotSuccessContainer = document.getElementById('forgot-password-success');
+    const closeForgotSuccess = document.getElementById('close-forgot-success');
+    const forgotError = document.getElementById('forgot-error');
+
+    // Open forgot password modal
+    if (forgotPasswordLink) {
+        forgotPasswordLink.addEventListener('click', function(e) {
+            e.preventDefault();
+            forgotPasswordModal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            // Reset modal state
+            forgotFormContainer.classList.remove('hidden');
+            forgotSuccessContainer.classList.add('hidden');
+            forgotError.classList.add('hidden');
+            document.getElementById('forgot-email').value = '';
+        });
+    }
+
+    // Close forgot password modal
+    function closeForgotPasswordModal() {
+        forgotPasswordModal.classList.add('hidden');
+        document.body.style.overflow = 'auto';
+    }
+
+    if (closeForgotModal) {
+        closeForgotModal.addEventListener('click', closeForgotPasswordModal);
+    }
+
+    if (closeForgotSuccess) {
+        closeForgotSuccess.addEventListener('click', closeForgotPasswordModal);
+    }
+
+    // Close modal when clicking outside
+    if (forgotPasswordModal) {
+        forgotPasswordModal.addEventListener('click', function(e) {
+            if (e.target === forgotPasswordModal) {
+                closeForgotPasswordModal();
+            }
+        });
+    }
+
+    // Handle forgot password form submission
+    if (forgotPasswordForm) {
+        forgotPasswordForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('forgot-email').value.trim();
+            const submitBtn = document.getElementById('forgot-submit-btn');
+            
+            // Reset error
+            forgotError.classList.add('hidden');
+            
+            // Disable button and show loading
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Sending...';
+            
+            try {
+                const response = await fetch('/auth/forgot-password', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    // Show success message
+                    forgotFormContainer.classList.add('hidden');
+                    forgotSuccessContainer.classList.remove('hidden');
+                } else {
+                    // Show error
+                    forgotError.textContent = data.message || 'Failed to send reset email. Please try again.';
+                    forgotError.classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('Error sending reset email:', error);
+                forgotError.textContent = 'An error occurred. Please try again later.';
+                forgotError.classList.remove('hidden');
+            } finally {
+                // Re-enable button
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Send Reset Link';
+            }
+        });
+    }
+
     // Initialize the first step on page load
     showStep(currentStep);
 });

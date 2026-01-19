@@ -374,6 +374,9 @@ const SharedComponents = {
 // Auto-initialize when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
     SharedComponents.init();
+    
+    // Dispatch event for other scripts that need to know when components are ready
+    window.dispatchEvent(new CustomEvent('sharedComponentsLoaded'));
 });
 
 // Export for use in other scripts

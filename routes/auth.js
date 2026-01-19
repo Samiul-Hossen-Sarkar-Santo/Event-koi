@@ -126,11 +126,38 @@ router.post('/login', loginValidation, async (req, res) => {
       });
     }
 
+    // Check if account is locked
+    if (user.lockoutUntil && user.lockoutUntil > new Date()) {
+      const remainingMinutes = Math.ceil((user.lockoutUntil - new Date()) / (1000 * 60));
+      return res.status(423).json({
+        message: `Account is temporarily locked due to too many failed login attempts. Please try again in ${remainingMinutes} minute(s).`,
+        lockedUntil: user.lockoutUntil,
+        accountLocked: true
+      });
+    }
+
     // Compare passwords
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
+      // Increment failed login attempts
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+      user.lastFailedLogin = new Date();
+      
+      // Lock account after 5 failed attempts for 15 minutes
+      if (user.failedLoginAttempts >= 5) {
+        user.lockoutUntil = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+        await user.save();
+        return res.status(423).json({
+          message: 'Account locked due to too many failed login attempts. Please try again in 15 minutes.',
+          lockedUntil: user.lockoutUntil,
+          accountLocked: true
+        });
+      }
+      
+      await user.save();
+      const attemptsRemaining = 5 - user.failedLoginAttempts;
       return res.status(400).json({
-        message: 'Invalid credentials'
+        message: `Invalid credentials. ${attemptsRemaining} attempt(s) remaining before account lockout.`
       });
     }
 
@@ -178,9 +205,11 @@ router.post('/login', loginValidation, async (req, res) => {
       req.session.adminLoginTime = new Date();
     }
 
-    // Update last login
+    // Update last login and reset lockout counters on successful login
     user.lastLogin = new Date();
     user.loginCount = (user.loginCount || 0) + 1;
+    user.failedLoginAttempts = 0;
+    user.lockoutUntil = null;
     await user.save();
 
     // Save the session explicitly after regeneration
@@ -483,6 +512,158 @@ router.post('/appeal-ban', async (req, res) => {
     res.status(500).json({
       message: 'Internal server error while submitting appeal.'
     });
+  }
+});
+
+// POST /forgot-password - Request password reset
+const crypto = require('crypto');
+const { sendEmail } = require('../services/emailService');
+
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required' });
+    }
+    
+    const user = await User.findOne({ email: email.toLowerCase() });
+    
+    // Always return success message to prevent email enumeration
+    if (!user) {
+      return res.json({ 
+        message: 'If an account with that email exists, a password reset link has been sent.' 
+      });
+    }
+    
+    // Generate reset token
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+    
+    // Set token and expiry (1 hour)
+    user.resetPasswordToken = resetTokenHash;
+    user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
+    await user.save();
+    
+    // Build reset URL
+    const baseUrl = process.env.DOMAIN || 'http://localhost:3000';
+    const resetUrl = `${baseUrl}/reset-password.html?token=${resetToken}&email=${encodeURIComponent(email)}`;
+    
+    // Send email
+    const emailHtml = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="background: linear-gradient(135deg, #374151 0%, #1f2937 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
+          <h1 style="color: white; margin: 0; font-size: 28px;">Event Koi?!</h1>
+          <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0;">Password Reset Request</p>
+        </div>
+        
+        <div style="background: #ffffff; padding: 30px; border: 1px solid #e5e7eb; border-top: none;">
+          <p style="font-size: 16px;">Hello,</p>
+          
+          <p style="font-size: 16px;">We received a request to reset your password. Click the button below to create a new password:</p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${resetUrl}" style="display: inline-block; padding: 14px 28px; background: #374151; color: white; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px;">Reset Password</a>
+          </div>
+          
+          <p style="font-size: 14px; color: #6b7280;">This link will expire in <strong>1 hour</strong>.</p>
+          
+          <p style="font-size: 14px; color: #6b7280;">If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.</p>
+          
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 30px 0;">
+          
+          <p style="color: #6b7280; font-size: 12px;">
+            If the button doesn't work, copy and paste this link into your browser:<br>
+            <a href="${resetUrl}" style="color: #374151; word-break: break-all;">${resetUrl}</a>
+          </p>
+        </div>
+        
+        <div style="text-align: center; padding: 20px; color: #6b7280; font-size: 12px;">
+          <p>© ${new Date().getFullYear()} Event Koi?! All rights reserved.</p>
+        </div>
+      </body>
+      </html>
+    `;
+    
+    await sendEmail(
+      email,
+      'Reset Your Password - Event Koi?!',
+      emailHtml,
+      `Reset your password by visiting: ${resetUrl}\n\nThis link expires in 1 hour.`
+    );
+    
+    res.json({ 
+      message: 'If an account with that email exists, a password reset link has been sent.' 
+    });
+    
+  } catch (error) {
+    console.error('Error in forgot password:', error);
+    res.status(500).json({ message: 'Error processing request. Please try again.' });
+  }
+});
+
+// POST /reset-password - Reset password with token
+router.post('/reset-password', async (req, res) => {
+  try {
+    const { email, token, newPassword, confirmPassword } = req.body;
+    
+    if (!email || !token || !newPassword || !confirmPassword) {
+      return res.status(400).json({ message: 'All fields are required' });
+    }
+    
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ message: 'Passwords do not match' });
+    }
+    
+    if (newPassword.length < 8) {
+      return res.status(400).json({ message: 'Password must be at least 8 characters' });
+    }
+    
+    // Check password complexity
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/;
+    if (!passwordRegex.test(newPassword)) {
+      return res.status(400).json({ message: 'Password must contain uppercase, lowercase, and number' });
+    }
+    
+    // Hash the token to compare with stored hash
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    
+    // Find user with valid token
+    const user = await User.findOne({
+      email: email.toLowerCase(),
+      resetPasswordToken: tokenHash,
+      resetPasswordExpires: { $gt: new Date() }
+    });
+    
+    if (!user) {
+      return res.status(400).json({ 
+        message: 'Invalid or expired reset token. Please request a new password reset.' 
+      });
+    }
+    
+    // Hash new password
+    const salt = await bcrypt.genSalt(12);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+    
+    // Update password and clear reset token
+    user.password = hashedPassword;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+    user.failedLoginAttempts = 0;
+    user.lockoutUntil = null;
+    await user.save();
+    
+    res.json({ message: 'Password reset successful. You can now log in with your new password.' });
+    
+  } catch (error) {
+    console.error('Error resetting password:', error);
+    res.status(500).json({ message: 'Error resetting password. Please try again.' });
   }
 });
 

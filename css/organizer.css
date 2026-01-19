@@ -180,3 +180,123 @@
     border: 1px solid #e2e8f0;
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
 }
+
+/* ===========================================
+   Tablet Breakpoint (768px - 1024px)
+   =========================================== */
+@media (min-width: 768px) and (max-width: 1023px) {
+    .organizer-sidebar {
+        width: 70px;
+        min-width: 70px;
+        padding: 1rem 0.5rem;
+    }
+    
+    .org-tab-btn span,
+    .org-tab-btn .sidebar-text {
+        display: none;
+    }
+    
+    .org-tab-btn {
+        justify-content: center;
+        padding: 0.75rem;
+    }
+    
+    .org-tab-btn i,
+    .org-tab-btn svg {
+        margin-right: 0;
+        font-size: 1.25rem;
+    }
+    
+    .organizer-main {
+        margin-left: 70px;
+        width: calc(100% - 70px);
+    }
+    
+    .chart-container {
+        height: 220px;
+    }
+}
+
+/* ===========================================
+   Mobile Breakpoint
+   =========================================== */
+@media (max-width: 767px) {
+    .organizer-layout {
+        flex-direction: column;
+    }
+    
+    .organizer-sidebar {
+        position: fixed;
+        left: -100%;
+        top: 0;
+        height: 100vh;
+        width: 280px;
+        z-index: 50;
+        transition: left 0.3s ease;
+        border-radius: 0;
+    }
+    
+    .organizer-sidebar.open {
+        left: 0;
+    }
+    
+    .mobile-sidebar-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 40;
+    }
+    
+    .mobile-sidebar-overlay.active {
+        display: block;
+    }
+    
+    .organizer-main {
+        margin-left: 0;
+        width: 100%;
+    }
+    
+    .mobile-org-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem;
+        background: white;
+        border-bottom: 1px solid #e5e7eb;
+        position: sticky;
+        top: 0;
+        z-index: 30;
+    }
+    
+    .chart-container {
+        height: 200px;
+    }
+    
+    /* Stack event management tabs on mobile */
+    .event-mgmt-tabs {
+        flex-wrap: wrap;
+    }
+    
+    .event-mgmt-tab-btn {
+        flex: 1 1 calc(50% - 0.5rem);
+        min-width: 0;
+        padding: 0.5rem;
+        font-size: 0.75rem;
+    }
+    
+    /* Better table scrolling on mobile */
+    .table-responsive {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    
+    /* Stack form fields on mobile */
+    .form-row {
+        flex-direction: column;
+    }
+    
+    .form-row > div {
+        width: 100%;
+    }
+}

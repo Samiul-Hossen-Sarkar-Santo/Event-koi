@@ -1230,57 +1230,66 @@ document.addEventListener('DOMContentLoaded', function() {
         async function loadUserDashboard() {
             try {
                 // Show loading states
-                document.getElementById('dashboard-favorites').innerHTML = '<span class="loading-spinner"></span>';
-                document.getElementById('dashboard-registered').innerHTML = '<span class="loading-spinner"></span>';
-                document.getElementById('dashboard-attended').innerHTML = '<span class="loading-spinner"></span>';
-                document.getElementById('dashboard-notifications').innerHTML = '<span class="loading-spinner"></span>';
+                const dashboardElements = ['dashboard-favorites', 'dashboard-questions', 'dashboard-notifications', 'dashboard-member-days'];
+                dashboardElements.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.innerHTML = '<span class="loading-spinner"></span>';
+                });
                 
                 // Load dashboard statistics
-                const [favoritesResponse, registrationsResponse, notificationsResponse] = await Promise.all([
+                const [favoritesResponse, profileResponse, notificationsResponse] = await Promise.all([
                     fetch('/users/favorites', { credentials: 'include' }),
-                    fetch('/users/my-registrations', { credentials: 'include' }),
+                    fetch('/users/user-profile', { credentials: 'include' }),
                     fetch('/users/notifications', { credentials: 'include' })
                 ]);
 
                 const favorites = favoritesResponse.ok ? await favoritesResponse.json() : [];
-                const registrations = registrationsResponse.ok ? await registrationsResponse.json() : { upcoming: [], past: [] };
+                const profile = profileResponse.ok ? await profileResponse.json() : null;
                 const notificationsData = notificationsResponse.ok ? await notificationsResponse.json() : { notifications: [], unreadCount: 0 };
 
                 // Update dashboard stats
-                updateDashboardStats(favorites, registrations, notificationsData);
+                updateDashboardStats(favorites, profile, notificationsData);
                 
                 // Load recent activity
                 loadRecentActivity();
                 
-                // Load upcoming events preview
-                loadUpcomingEventsPreview(registrations.upcoming);
+                // Load upcoming events preview from favorites
+                loadUpcomingEventsPreview(favorites);
 
             } catch (error) {
                 console.error('Error loading dashboard:', error);
                 // Show error state
                 document.getElementById('dashboard-favorites').textContent = '0';
-                document.getElementById('dashboard-registered').textContent = '0';
-                document.getElementById('dashboard-attended').textContent = '0';
+                document.getElementById('dashboard-questions').textContent = '0';
                 document.getElementById('dashboard-notifications').textContent = '0';
+                document.getElementById('dashboard-member-days').textContent = '0';
             }
         }
 
-        function updateDashboardStats(favorites, registrations, notificationsData) {
+        function updateDashboardStats(favorites, profile, notificationsData) {
             // Update dashboard cards
             document.getElementById('dashboard-favorites').textContent = favorites.length;
-            document.getElementById('dashboard-registered').textContent = registrations.upcoming.length;
-            document.getElementById('dashboard-attended').textContent = registrations.past.length;
-            document.getElementById('dashboard-notifications').textContent = notificationsData.unreadCount;
+            document.getElementById('dashboard-notifications').textContent = notificationsData.unreadCount || 0;
+            
+            // Calculate days as member
+            if (profile && profile.createdAt) {
+                const createdDate = new Date(profile.createdAt);
+                const today = new Date();
+                const daysDiff = Math.floor((today - createdDate) / (1000 * 60 * 60 * 24));
+                document.getElementById('dashboard-member-days').textContent = daysDiff;
+            } else {
+                document.getElementById('dashboard-member-days').textContent = '0';
+            }
+            
+            // Questions asked - for now show 0, can be implemented with backend endpoint later
+            document.getElementById('dashboard-questions').textContent = '0';
 
             // Update event tab counts
             document.getElementById('favorites-count').textContent = favorites.length;
-            document.getElementById('registered-count').textContent = registrations.upcoming.length;
-            document.getElementById('attended-count').textContent = registrations.past.length;
             
             // Update tab badges
-            document.getElementById('favorites-tab-count').textContent = favorites.length;
-            document.getElementById('registered-tab-count').textContent = registrations.upcoming.length;
-            document.getElementById('attended-tab-count').textContent = registrations.past.length;
+            const favTabCount = document.getElementById('favorites-tab-count');
+            if (favTabCount) favTabCount.textContent = favorites.length;
         }
 
         async function loadRecentActivity() {
@@ -1614,5 +1623,112 @@ document.addEventListener('DOMContentLoaded', function() {
             // Event rating feature placeholder
             alert('Event rating feature coming soon!');
         };
+
+        // --- Change Password Functionality ---
+        const changePasswordBtn = document.getElementById('change-password-btn');
+        const changePasswordModal = document.getElementById('change-password-modal');
+        const changePasswordForm = document.getElementById('change-password-form');
+        
+        if (changePasswordBtn) {
+            changePasswordBtn.addEventListener('click', () => {
+                changePasswordModal.classList.remove('hidden');
+            });
+        }
+        
+        // Close modal function (global)
+        window.closeChangePasswordModal = function() {
+            changePasswordModal.classList.add('hidden');
+            changePasswordForm.reset();
+            document.getElementById('password-error').classList.add('hidden');
+            document.getElementById('password-success').classList.add('hidden');
+        };
+        
+        // Toggle password visibility
+        document.querySelectorAll('.toggle-password').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const input = this.parentElement.querySelector('input');
+                const icon = this.querySelector('i');
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    icon.classList.remove('fa-eye');
+                    icon.classList.add('fa-eye-slash');
+                } else {
+                    input.type = 'password';
+                    icon.classList.remove('fa-eye-slash');
+                    icon.classList.add('fa-eye');
+                }
+            });
+        });
+        
+        // Handle form submission
+        if (changePasswordForm) {
+            changePasswordForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                
+                const errorEl = document.getElementById('password-error');
+                const successEl = document.getElementById('password-success');
+                const submitBtn = document.getElementById('change-password-submit');
+                
+                const currentPassword = document.getElementById('current-password').value;
+                const newPassword = document.getElementById('new-password').value;
+                const confirmPassword = document.getElementById('confirm-password').value;
+                
+                // Client-side validation
+                if (newPassword !== confirmPassword) {
+                    errorEl.textContent = 'New passwords do not match';
+                    errorEl.classList.remove('hidden');
+                    successEl.classList.add('hidden');
+                    return;
+                }
+                
+                // Show loading
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Changing...';
+                
+                try {
+                    const response = await fetch('/users/change-password', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        successEl.textContent = data.message || 'Password changed successfully!';
+                        successEl.classList.remove('hidden');
+                        errorEl.classList.add('hidden');
+                        changePasswordForm.reset();
+                        
+                        // Close modal after 2 seconds
+                        setTimeout(() => {
+                            closeChangePasswordModal();
+                        }, 2000);
+                    } else {
+                        errorEl.textContent = data.message || 'Failed to change password';
+                        errorEl.classList.remove('hidden');
+                        successEl.classList.add('hidden');
+                    }
+                } catch (error) {
+                    console.error('Error changing password:', error);
+                    errorEl.textContent = 'An error occurred. Please try again.';
+                    errorEl.classList.remove('hidden');
+                    successEl.classList.add('hidden');
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-check mr-2"></i>Change Password';
+                }
+            });
+        }
+        
+        // Close modal on outside click
+        if (changePasswordModal) {
+            changePasswordModal.addEventListener('click', function(e) {
+                if (e.target === changePasswordModal) {
+                    closeChangePasswordModal();
+                }
+            });
+        }
     }
 });

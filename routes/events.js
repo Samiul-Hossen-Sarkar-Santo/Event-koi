@@ -512,6 +512,40 @@ router.post('/:id/question', async (req, res) => {
   }
 });
 
+// GET public Q&A for an event (only answered and marked as public)
+router.get('/:eventId/public-qna', async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    
+    const event = await Event.findById(eventId).select('questions title');
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Filter to only public, answered questions
+    const publicQuestions = event.questions
+      .filter(q => q.isPublic && q.status === 'answered' && q.answer)
+      .map(q => ({
+        _id: q._id,
+        question: q.question,
+        answer: q.answer,
+        askedBy: q.name.charAt(0).toUpperCase() + '***', // Partially anonymize the name
+        answeredAt: q.answeredAt,
+        editHistory: q.editHistory || []
+      }))
+      .sort((a, b) => new Date(b.answeredAt) - new Date(a.answeredAt));
+
+    res.status(200).json({
+      eventTitle: event.title,
+      questions: publicQuestions,
+      count: publicQuestions.length
+    });
+  } catch (err) {
+    console.error('Error fetching public Q&A:', err);
+    sendError(res, 500, 'Error fetching public Q&A', err);
+  }
+});
+
 // PUT mark question as answered (with optional response)
 router.put('/questions/:questionId/answered', isAuthenticated, isOrganizer, async (req, res) => {
   try {
@@ -546,12 +580,25 @@ router.put('/questions/:questionId/answered', isAuthenticated, isOrganizer, asyn
     
     // If an answer was provided, save it
     if (answer && answer.trim()) {
-      question.answer = answer.trim();
+      const newAnswer = answer.trim();
+      
+      // If there was a previous answer, save it to edit history
+      if (question.answer && question.answer !== newAnswer) {
+        if (!question.editHistory) {
+          question.editHistory = [];
+        }
+        question.editHistory.push({
+          previousAnswer: question.answer,
+          editedAt: new Date()
+        });
+      }
+      
+      question.answer = newAnswer;
       
       // Send email notification if question has an email
       if (question.email) {
         try {
-          await sendQuestionResponseNotification(question, event, answer.trim());
+          await sendQuestionResponseNotification(question, event, newAnswer);
           console.log(`[Question] Email notification sent to ${question.email}`);
         } catch (emailErr) {
           console.error('[Question] Failed to send email notification:', emailErr.message);
@@ -630,6 +677,47 @@ router.put('/questions/:questionId/archive', isAuthenticated, isOrganizer, async
   } catch (err) {
     console.error('Error archiving question:', err);
     sendError(res, 500, 'Error archiving question', err);
+  }
+});
+
+// PUT toggle question public visibility
+router.put('/questions/:questionId/toggle-public', isAuthenticated, isOrganizer, async (req, res) => {
+  try {
+    const { questionId } = req.params;
+    const { isPublic } = req.body;
+    const organizerId = req.session.userId;
+    const mongoose = require('mongoose');
+    const orgId = new mongoose.Types.ObjectId(organizerId);
+
+    const event = await Event.findOne({
+      organizer: orgId,
+      'questions._id': questionId
+    });
+
+    if (!event) {
+      return res.status(404).json({ message: 'Question not found or unauthorized' });
+    }
+
+    const question = event.questions.id(questionId);
+    if (!question) {
+      return res.status(404).json({ message: 'Question not found' });
+    }
+
+    // Only answered questions can be made public
+    if (isPublic && question.status !== 'answered') {
+      return res.status(400).json({ message: 'Only answered questions can be made public' });
+    }
+
+    question.isPublic = isPublic;
+    await event.save();
+
+    res.status(200).json({ 
+      message: isPublic ? 'Question is now public' : 'Question is now private', 
+      question 
+    });
+  } catch (err) {
+    console.error('Error toggling question visibility:', err);
+    sendError(res, 500, 'Error updating question visibility', err);
   }
 });
 

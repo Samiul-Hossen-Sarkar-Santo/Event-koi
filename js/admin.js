@@ -3,10 +3,10 @@
 // Verify admin access IMMEDIATELY before anything else loads
 (async function verifyAdminAccess() {
     try {
-        const response = await fetch('/auth/check', { credentials: 'include' });
+        const response = await fetch('/auth/admin-check', { credentials: 'include' });
         const data = await response.json();
         
-        if (!data.authenticated || data.userRole !== 'admin') {
+        if (!data.authenticated || !data.isAdmin) {
             // Show access denied and redirect
             document.body.innerHTML = `
                 <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: #f3f4f6; font-family: system-ui, sans-serif;">
@@ -31,6 +31,22 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Global variables
     let activityLogsData = [];
+    
+    // Re-validate admin session when page becomes visible (catches session expiry)
+    document.addEventListener('visibilitychange', async function() {
+        if (document.visibilityState === 'visible') {
+            try {
+                const response = await fetch('/auth/admin-check', { credentials: 'include' });
+                const data = await response.json();
+                if (!data.authenticated || !data.isAdmin) {
+                    alert('Your admin session has expired. Please log in again.');
+                    window.location.href = '/admin-portal.html';
+                }
+            } catch (error) {
+                console.error('Session check failed:', error);
+            }
+        }
+    });
     
     // --- Main Tab Switching (Dashboard, Moderation, etc.) ---
     const adminTabButtons = document.querySelectorAll('.admin-tab-btn');
@@ -660,6 +676,20 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    function formatReportDate(dateString) {
+        const date = new Date(dateString);
+        const dateFormatted = date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        });
+        const timeFormatted = date.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+        return `<div>${dateFormatted}</div><div class="text-xs text-gray-400">${timeFormatted}</div>`;
+    }
+
     async function loadCurrentUserInfo() {
         try {
             const response = await fetch('/auth/status');
@@ -826,6 +856,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Target</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reporter</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reported At</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priority</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -842,6 +873,9 @@ document.addEventListener('DOMContentLoaded', function() {
             const targetName = report.reportedEntityName || `${report.reportedEntityModel}: ${report.reportedEntity}`;
             const reporterName = report.reporterName || 'Anonymous';
             
+            // Format the createdAt date
+            const reportedAt = report.createdAt ? formatReportDate(report.createdAt) : 'N/A';
+            
             tableHTML += `
                 <tr>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
@@ -855,6 +889,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         ${capitalizeFirst(report.reportType)}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        ${reportedAt}
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusColor}">
@@ -1986,13 +2023,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 const priorityBadge = getPriorityBadge(notif.priority);
                 const timeAgo = formatTimeAgo(notif.createdAt);
                 const readCount = notif.readBy?.length || 0;
+                const senderName = notif.sender?.name || 'Unknown Admin';
 
                 return `
                     <div class="border rounded-lg p-4 hover:shadow-md transition-shadow">
                         <div class="flex justify-between items-start mb-2">
                             <div>
                                 <h4 class="font-semibold text-gray-800">${notif.title}</h4>
-                                <p class="text-sm text-gray-500">${targetLabel} • ${timeAgo}</p>
+                                <p class="text-sm text-gray-500">
+                                    <span class="text-gray-600"><i class="fas fa-user-shield mr-1"></i>${senderName}</span> • ${targetLabel} • ${timeAgo}
+                                </p>
                             </div>
                             <div class="flex items-center gap-2">
                                 ${priorityBadge}

@@ -149,7 +149,15 @@ const eventSchema = new mongoose.Schema({
       type: String,
       enum: ['pending', 'answered', 'archived'],
       default: 'pending'
-    }
+    },
+    // Track answer edit history
+    editHistory: [{
+      previousAnswer: String,
+      editedAt: {
+        type: Date,
+        default: Date.now
+      }
+    }]
   }],
   // Sponsor inquiries
   sponsorInquiries: [{

@@ -1,0 +1,159 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { clearDb, startDb, stopDb } from "./setup-db";
+import { registerUser, authenticate, requestPasswordReset } from "@/server/services/auth";
+import { ensureDefaultCategories } from "@/server/services/categories";
+import { browseEvents, createEvent, deleteEvent, getEventBySlug, updateEvent } from "@/server/services/events";
+import { askQuestion, toggleFavorite, listPublicQuestions, answerQuestion } from "@/server/services/engagement";
+import { deleteAccount } from "@/server/services/account";
+import { setUserStatus } from "@/server/services/admin";
+import { hitRateLimit } from "@/server/security/rate-limit";
+import { toSessionUser } from "@/server/auth/session";
+import { eventSchema } from "@/server/validation";
+import { User } from "@/server/models/user";
+import { Event } from "@/server/models/event";
+import { Question } from "@/server/models/misc";
+import type { SessionUser } from "@/lib/types";
+
+beforeAll(startDb);
+afterAll(stopDb);
+beforeEach(async () => {
+  await clearDb();
+  await ensureDefaultCategories();
+});
+
+async function makeUser(role: "user" | "organizer", name: string = role, verified = true): Promise<SessionUser> {
+  const u = await registerUser({ name, username: `${name.toLowerCase()}_${Math.random().toString(36).slice(2, 7)}`, email: `${name.toLowerCase()}${Math.random().toString(36).slice(2, 7)}@test.dev`, password: "abc12345", role, organization: "", digest: false });
+  if (verified) await User.updateOne({ _id: u._id }, { emailVerifiedAt: new Date() });
+  const fresh = await User.findById(u._id).lean();
+  return toSessionUser(fresh!);
+}
+
+function eventInput(over: Record<string, string> = {}) {
+  return eventSchema.parse({
+    title: "Line Follower Challenge",
+    summary: "Race your robot on our track and win prizes.",
+    description: "A".repeat(80),
+    category: "robotics",
+    startAt: "2031-05-01T10:00",
+    mode: "in_person",
+    venue: "Hall A",
+    confirmRights: "on",
+    ...over,
+  });
+}
+
+describe("auth", () => {
+  it("registers, hashes passwords and rejects duplicates", async () => {
+    await registerUser({ name: "Rina", username: "rina", email: "rina@test.dev", password: "abc12345", role: "user", organization: "", digest: false });
+    const doc = await User.findOne({ email: "rina@test.dev" }).select("+passwordHash").lean();
+    expect(doc?.passwordHash).toMatch(/^\$2[aby]\$12\$/);
+    expect(doc?.terms.ageConfirmed).toBe(true);
+    await expect(registerUser({ name: "R2", username: "rina", email: "other@test.dev", password: "abc12345", role: "user", organization: "", digest: false })).rejects.toMatchObject({
+      fieldErrors: { username: expect.any(String) },
+    });
+  });
+
+  it("uses the same error for unknown email and wrong password", async () => {
+    await registerUser({ name: "Rina", username: "rina", email: "rina@test.dev", password: "abc12345", role: "user", organization: "", digest: false });
+    await expect(authenticate("rina@test.dev", "wrong-pass1")).rejects.toThrow("Incorrect email or password.");
+    await expect(authenticate("nobody@test.dev", "abc12345")).rejects.toThrow("Incorrect email or password.");
+    await expect(authenticate("rina@test.dev", "abc12345")).resolves.toBeTruthy();
+  });
+
+  it("blocks banned users from signing in", async () => {
+    const admin = await makeUser("organizer", "Boss");
+    await User.updateOne({ _id: admin.id }, { role: "admin" });
+    const target = await makeUser("user", "Target");
+    await setUserStatus({ ...admin, role: "admin" }, target.id, "banned", "spam", 0, "127.0.0.1");
+    const email = (await User.findById(target.id).lean())!.email;
+    await expect(authenticate(email, "abc12345")).rejects.toThrow(/banned/);
+  });
+
+  it("does not reveal whether an email exists on password reset", async () => {
+    await expect(requestPasswordReset("nobody@test.dev")).resolves.toBeUndefined();
+  });
+});
+
+describe("events", () => {
+  it("only lets verified organizers post", async () => {
+    const participant = await makeUser("user", "Part");
+    await expect(createEvent(participant, eventInput(), null)).rejects.toThrow(/organizer accounts/);
+    const unverified = await makeUser("organizer", "Fresh", false);
+    await expect(createEvent(unverified, eventInput(), null)).rejects.toThrow(/confirm your email/);
+  });
+
+  it("creates, lists, edits and deletes with ownership checks", async () => {
+    const org = await makeUser("organizer", "Org");
+    const other = await makeUser("organizer", "Other");
+    const { id, slug } = await createEvent(org, eventInput(), null);
+
+    const page = await browseEvents({ q: "follower" });
+    expect(page.items.map((e) => e.id)).toContain(id);
+
+    await expect(updateEvent(other, id, eventInput({ title: "Hijacked title" }), null)).rejects.toThrow(/your own events/);
+    await updateEvent(org, id, eventInput({ title: "Line Follower Challenge 2" }), null);
+    expect((await Event.findById(id).lean())?.title).toBe("Line Follower Challenge 2");
+
+    await expect(deleteEvent(other, id)).rejects.toThrow(/your own events/);
+    await deleteEvent(org, id);
+    expect(await getEventBySlug(slug, null)).toBeNull();
+  });
+
+  it("hides drafts from the public but not from the owner", async () => {
+    const org = await makeUser("organizer", "Org");
+    const { slug } = await createEvent(org, eventInput({ publish: "draft" }), null);
+    expect(await getEventBySlug(slug, null)).toBeNull();
+    expect(await getEventBySlug(slug, org)).not.toBeNull();
+    expect((await browseEvents({})).total).toBe(0);
+  });
+
+  it("rejects unknown categories", async () => {
+    const org = await makeUser("organizer", "Org");
+    await expect(createEvent(org, eventInput({ category: "not-a-category" }), null)).rejects.toThrow(/category/i);
+  });
+});
+
+describe("engagement and privacy", () => {
+  it("toggles favorites and keeps the counter in sync", async () => {
+    const org = await makeUser("organizer", "Org");
+    const user = await makeUser("user", "Fan");
+    const { id } = await createEvent(org, eventInput(), null);
+    expect(await toggleFavorite(user.id, id)).toBe(true);
+    expect((await Event.findById(id).lean())?.stats.favorites).toBe(1);
+    expect(await toggleFavorite(user.id, id)).toBe(false);
+    expect((await Event.findById(id).lean())?.stats.favorites).toBe(0);
+  });
+
+  it("shows only first names on public answers and anonymises deleted askers", async () => {
+    const org = await makeUser("organizer", "Org");
+    const user = await makeUser("user", "Rina Ahmed");
+    const { id } = await createEvent(org, eventInput(), null);
+    await askQuestion(user, id, "Can first-year students join?");
+    const q = await Question.findOne({ event: id }).lean();
+    await answerQuestion(org, String(q!._id), "Yes, everyone is welcome.", true);
+    const pub = await listPublicQuestions(id);
+    expect(pub[0].askerName).toBe("Rina");
+
+    await deleteAccount(user.id, "abc12345", {});
+    expect(await User.findById(user.id)).toBeNull();
+    const after = await Question.findById(q!._id).lean();
+    expect(after?.asker).toBeNull();
+    expect(after?.askerName).toBe("Former member");
+  });
+
+  it("deletes an organizer's events with their account", async () => {
+    const org = await makeUser("organizer", "Org");
+    const { id } = await createEvent(org, eventInput(), null);
+    await expect(deleteAccount(org.id, "wrong-pass", {})).rejects.toThrow(/incorrect/i);
+    await deleteAccount(org.id, "abc12345", {});
+    expect(await Event.findById(id)).toBeNull();
+  });
+});
+
+describe("rate limiting", () => {
+  it("allows up to the limit then blocks", async () => {
+    const results = [];
+    for (let i = 0; i < 4; i++) results.push((await hitRateLimit("test:key", 3, 60)).ok);
+    expect(results).toEqual([true, true, true, false]);
+  });
+});

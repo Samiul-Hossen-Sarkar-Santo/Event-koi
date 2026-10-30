@@ -1,0 +1,395 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { Types, type QueryFilter, type SortOrder } from "mongoose";
+import { connectDB } from "../db";
+import { Event, type IEvent } from "../models/event";
+import { Favorite, Question, SponsorInquiry } from "../models/misc";
+import { User } from "../models/user";
+import { AppError } from "../errors";
+import { deleteImage, uploadImage } from "../storage";
+import { isSelectableCategory } from "./categories";
+import { ORGANIZER_FIELDS, paginate, toEventCard, toEventDetail, type EventWithOrganizer } from "./mappers";
+import { LIMITS } from "@/lib/constants";
+import { slugify } from "@/lib/utils";
+import type { EventCardDTO, EventDetailDTO, Paginated, SessionUser } from "@/lib/types";
+import type { BrowseInput, EventInput } from "../validation";
+
+const DAY = 86400_000;
+
+/** Published events that have not finished yet (ongoing multi-day events count as upcoming). */
+function notFinished(now: Date): QueryFilter<IEvent> {
+  return { $or: [{ endAt: { $gte: now } }, { endAt: null, startAt: { $gte: new Date(now.getTime() - 6 * 3600_000) } }] };
+}
+
+export async function browseEvents(input: BrowseInput): Promise<Paginated<EventCardDTO>> {
+  await connectDB();
+  const now = new Date();
+  const page = input.page ?? 1;
+  const pageSize = LIMITS.eventsPerPage;
+  const when = input.when ?? "upcoming";
+  const and: QueryFilter<IEvent>[] = [{ status: "published" }];
+
+  if (when === "past") {
+    and.push({ $or: [{ endAt: { $lt: now } }, { endAt: null, startAt: { $lt: now } }] });
+  } else {
+    and.push(notFinished(now));
+    if (when === "this_week") and.push({ startAt: { $lte: new Date(now.getTime() + 7 * DAY) } });
+    if (when === "this_month") and.push({ startAt: { $lte: new Date(now.getTime() + 30 * DAY) } });
+  }
+  if (input.category) and.push({ category: input.category });
+  if (input.mode) and.push({ mode: input.mode });
+  if (input.open) and.push({ $or: [{ registrationDeadline: null }, { registrationDeadline: { $gte: now } }] });
+  if (input.q) and.push({ $text: { $search: input.q } });
+
+  const sortKey = input.sort ?? (input.q ? "relevance" : when === "past" ? "recent_past" : "soonest");
+  let sort: Record<string, SortOrder | { $meta: "textScore" }>;
+  switch (sortKey) {
+    case "newest":
+      sort = { createdAt: -1 };
+      break;
+    case "deadline":
+      and.push({ registrationDeadline: { $gte: now } });
+      sort = { registrationDeadline: 1, startAt: 1 };
+      break;
+    case "popular":
+      sort = { "stats.favorites": -1, "stats.views": -1, startAt: 1 };
+      break;
+    case "relevance":
+      sort = { score: { $meta: "textScore" }, startAt: 1 };
+      break;
+    case "recent_past":
+      sort = { startAt: -1 };
+      break;
+    default:
+      sort = when === "past" ? { startAt: -1 } : { startAt: 1 };
+  }
+
+  const filter: QueryFilter<IEvent> = { $and: and };
+  const projection = input.q ? { score: { $meta: "textScore" } } : {};
+  const [docs, total] = await Promise.all([
+    Event.find(filter, projection)
+      .sort(sort)
+      .skip((page - 1) * pageSize)
+      .limit(pageSize)
+      .select("-description -rules -prizes -schedule -faqs -sponsors -speakers")
+      .populate("organizer", ORGANIZER_FIELDS)
+      .lean<EventWithOrganizer[]>(),
+    Event.countDocuments(filter),
+  ]);
+  return paginate(docs.map(toEventCard), total, page, pageSize);
+}
+
+export async function listUpcoming(opts: { limit: number; sort?: "soonest" | "deadline" | "popular"; excludeId?: string; category?: string }) {
+  await connectDB();
+  const now = new Date();
+  const and: QueryFilter<IEvent>[] = [{ status: "published" }, notFinished(now)];
+  if (opts.excludeId) and.push({ _id: { $ne: new Types.ObjectId(opts.excludeId) } });
+  if (opts.category) and.push({ category: opts.category });
+  let sort: Record<string, SortOrder> = { startAt: 1 };
+  if (opts.sort === "deadline") {
+    and.push({ registrationDeadline: { $gte: now } });
+    sort = { registrationDeadline: 1 };
+  } else if (opts.sort === "popular") {
+    sort = { "stats.favorites": -1, "stats.views": -1, startAt: 1 };
+  }
+  const docs = await Event.find({ $and: and })
+    .sort(sort)
+    .limit(opts.limit)
+    .select("-description -rules -prizes -schedule -faqs -sponsors -speakers")
+    .populate("organizer", ORGANIZER_FIELDS)
+    .lean<EventWithOrganizer[]>();
+  return docs.map(toEventCard);
+}
+
+export async function platformCounts() {
+  await connectDB();
+  const now = new Date();
+  const [upcoming, organizers] = await Promise.all([
+    Event.countDocuments({ status: "published", ...notFinished(now) }),
+    User.countDocuments({ role: "organizer", status: "active" }),
+  ]);
+  return { upcoming, organizers };
+}
+
+function canManage(viewer: SessionUser | null, organizerId: string) {
+  return Boolean(viewer && (viewer.role === "admin" || viewer.id === organizerId));
+}
+
+/** Public event page data. Non-published events are visible only to their organizer and admins. */
+export async function getEventBySlug(slug: string, viewer: SessionUser | null): Promise<{ event: EventDetailDTO; canManage: boolean } | null> {
+  if (!/^[a-z0-9-]{1,90}$/.test(slug)) return null;
+  await connectDB();
+  const doc = await Event.findOne({ slug }).populate("organizer", ORGANIZER_FIELDS).lean<EventWithOrganizer>();
+  if (!doc) return null;
+  const event = toEventDetail(doc);
+  const manage = canManage(viewer, event.organizer.id);
+  if (event.status !== "published" && !manage) return null;
+  return { event, canManage: manage };
+}
+
+/** Lightweight lookup for metadata (no auth: only published events). */
+export async function getPublishedEventMeta(slug: string) {
+  if (!/^[a-z0-9-]{1,90}$/.test(slug)) return null;
+  await connectDB();
+  return Event.findOne({ slug, status: "published" })
+    .select("title summary coverImage startAt endAt mode venue city category slug updatedAt registrationUrl organizer")
+    .populate("organizer", ORGANIZER_FIELDS)
+    .lean<EventWithOrganizer>();
+}
+
+export async function getEventForEdit(id: string, user: SessionUser): Promise<EventDetailDTO> {
+  if (!Types.ObjectId.isValid(id)) throw new AppError("Event not found.", "NOT_FOUND");
+  await connectDB();
+  const doc = await Event.findById(id).populate("organizer", ORGANIZER_FIELDS).lean<EventWithOrganizer>();
+  if (!doc) throw new AppError("Event not found.", "NOT_FOUND");
+  const event = toEventDetail(doc);
+  if (!canManage(user, event.organizer.id)) throw new AppError("You can only edit your own events.", "FORBIDDEN");
+  return event;
+}
+
+function newSlug(title: string) {
+  return `${slugify(title, 70)}-${randomBytes(3).toString("hex")}`;
+}
+
+function toDoc(input: EventInput) {
+  return {
+    title: input.title,
+    summary: input.summary,
+    description: input.description,
+    category: input.category,
+    startAt: input.startAt!,
+    endAt: input.endAt,
+    registrationDeadline: input.registrationDeadline,
+    mode: input.mode,
+    venue: input.venue,
+    city: input.city,
+    eligibility: input.eligibility,
+    teamSize: input.teamSize,
+    fee: input.fee,
+    prizes: input.prizes,
+    rules: input.rules,
+    schedule: input.schedule,
+    registrationUrl: input.registrationUrl,
+    contact: { email: input.contactEmail, phone: input.contactPhone, website: input.contactWebsite, facebook: input.contactFacebook },
+    speakers: input.speakers,
+    sponsors: input.sponsors,
+    faqs: input.faqs,
+  };
+}
+
+function assertCanPost(user: SessionUser) {
+  if (user.role !== "organizer" && user.role !== "admin") throw new AppError("Only organizer accounts can post events.", "FORBIDDEN");
+  if (!user.emailVerified) throw new AppError("Please confirm your email address before posting events.", "FORBIDDEN");
+  if (!user.restrictions.canPost) throw new AppError("Your account is currently restricted from posting events.", "FORBIDDEN");
+}
+
+export async function createEvent(user: SessionUser, input: EventInput, cover: File | null): Promise<{ id: string; slug: string; status: string }> {
+  assertCanPost(user);
+  if (!input.confirmRights) throw new AppError("Please confirm you are authorised to publish this event.", "BAD_REQUEST", { confirmRights: "Required" });
+  if (!(await isSelectableCategory(input.category))) throw new AppError("Choose a category from the list.", "BAD_REQUEST", { category: "Invalid category" });
+  if (input.publish === "publish" && input.startAt! < new Date(Date.now() - DAY)) {
+    throw new AppError("The start date is in the past.", "BAD_REQUEST", { startAt: "Choose a future date" });
+  }
+  await connectDB();
+  const coverImage = cover ? await uploadImage(cover, "events", LIMITS.coverMaxBytes) : null;
+  try {
+    const status = input.publish === "publish" ? "published" : "draft";
+    const doc = await Event.create({
+      ...toDoc(input),
+      slug: newSlug(input.title),
+      organizer: new Types.ObjectId(user.id),
+      coverImage,
+      status,
+      publishedAt: status === "published" ? new Date() : null,
+    });
+    return { id: String(doc._id), slug: doc.slug, status: doc.status };
+  } catch (err) {
+    if (coverImage) await deleteImage(coverImage.publicId);
+    throw err;
+  }
+}
+
+export async function updateEvent(user: SessionUser, id: string, input: EventInput, cover: File | null) {
+  if (!Types.ObjectId.isValid(id)) throw new AppError("Event not found.", "NOT_FOUND");
+  await connectDB();
+  const event = await Event.findById(id);
+  if (!event) throw new AppError("Event not found.", "NOT_FOUND");
+  if (!canManage(user, String(event.organizer))) throw new AppError("You can only edit your own events.", "FORBIDDEN");
+  if (user.role !== "admin") assertCanPost(user);
+  if (event.category !== input.category && !(await isSelectableCategory(input.category))) {
+    throw new AppError("Choose a category from the list.", "BAD_REQUEST", { category: "Invalid category" });
+  }
+
+  Object.assign(event, toDoc(input));
+
+  if (cover) {
+    const uploaded = await uploadImage(cover, "events", LIMITS.coverMaxBytes);
+    const old = event.coverImage?.publicId;
+    event.coverImage = uploaded;
+    if (old) await deleteImage(old);
+  } else if (input.removeCover && event.coverImage) {
+    await deleteImage(event.coverImage.publicId);
+    event.coverImage = null;
+  }
+
+  // Suspended events stay suspended; organizers can switch between draft and published.
+  if (event.status !== "suspended") {
+    event.status = input.publish === "publish" ? "published" : "draft";
+    if (event.status === "published" && !event.publishedAt) event.publishedAt = new Date();
+  }
+  await event.save();
+  return { id: String(event._id), slug: event.slug, status: event.status };
+}
+
+export async function deleteEvent(user: SessionUser, id: string) {
+  if (!Types.ObjectId.isValid(id)) throw new AppError("Event not found.", "NOT_FOUND");
+  await connectDB();
+  const event = await Event.findById(id);
+  if (!event) throw new AppError("Event not found.", "NOT_FOUND");
+  if (!canManage(user, String(event.organizer))) throw new AppError("You can only delete your own events.", "FORBIDDEN");
+  await purgeEvent(event._id, event.coverImage?.publicId);
+  return { title: event.title, organizerId: String(event.organizer) };
+}
+
+/** Remove an event and everything that hangs off it. */
+export async function purgeEvent(eventId: Types.ObjectId, coverPublicId?: string | null) {
+  await Promise.all([
+    Question.deleteMany({ event: eventId }),
+    SponsorInquiry.deleteMany({ event: eventId }),
+    Favorite.deleteMany({ event: eventId }),
+    Event.deleteOne({ _id: eventId }),
+  ]);
+  if (coverPublicId) await deleteImage(coverPublicId);
+}
+
+export async function listOrganizerEvents(organizerId: string) {
+  await connectDB();
+  const docs = await Event.find({ organizer: new Types.ObjectId(organizerId) })
+    .sort({ startAt: -1 })
+    .select("-description -rules -prizes -schedule -faqs -sponsors -speakers")
+    .populate("organizer", ORGANIZER_FIELDS)
+    .lean<EventWithOrganizer[]>();
+  return docs.map(toEventCard);
+}
+
+export async function listPublicEventsByOrganizer(organizerId: string) {
+  await connectDB();
+  const docs = await Event.find({ organizer: new Types.ObjectId(organizerId), status: "published" })
+    .sort({ startAt: -1 })
+    .limit(60)
+    .select("-description -rules -prizes -schedule -faqs -sponsors -speakers")
+    .populate("organizer", ORGANIZER_FIELDS)
+    .lean<EventWithOrganizer[]>();
+  return docs.map(toEventCard);
+}
+
+export async function recordView(eventId: string) {
+  if (!Types.ObjectId.isValid(eventId)) return;
+  await connectDB();
+  await Event.updateOne({ _id: eventId, status: "published" }, { $inc: { "stats.views": 1 } });
+}
+
+/** Returns the stored registration URL (never a user-supplied one), counting the click. */
+export async function registrationTarget(eventId: string, count: boolean): Promise<string | null> {
+  if (!Types.ObjectId.isValid(eventId)) return null;
+  await connectDB();
+  const event = await Event.findOne({ _id: eventId, status: "published" }).select("registrationUrl").lean();
+  if (!event?.registrationUrl) return null;
+  if (count) await Event.updateOne({ _id: eventId }, { $inc: { "stats.registrationClicks": 1 } });
+  return event.registrationUrl;
+}
+
+export async function organizerStats(organizerId: string) {
+  await connectDB();
+  const oid = new Types.ObjectId(organizerId);
+  const now = new Date();
+  // Chart window: four months back to one month ahead, grouped by when events take place.
+  const windowStart = new Date(now.getFullYear(), now.getMonth() - 4, 1);
+  const windowEnd = new Date(now.getFullYear(), now.getMonth() + 2, 1);
+  const [totals, upcoming, pendingQuestions, newInquiries, monthly, byCategory, top] = await Promise.all([
+    Event.aggregate<{ events: number; views: number; clicks: number; favorites: number }>([
+      { $match: { organizer: oid } },
+      {
+        $group: {
+          _id: null,
+          events: { $sum: 1 },
+          views: { $sum: "$stats.views" },
+          clicks: { $sum: "$stats.registrationClicks" },
+          favorites: { $sum: "$stats.favorites" },
+        },
+      },
+    ]),
+    Event.countDocuments({ organizer: oid, status: "published", ...notFinished(now) }),
+    Question.countDocuments({ organizer: oid, status: "pending" }),
+    SponsorInquiry.countDocuments({ organizer: oid, status: "new" }),
+    Event.aggregate<{ _id: { y: number; m: number }; events: number; views: number; clicks: number }>([
+      { $match: { organizer: oid, startAt: { $gte: windowStart, $lt: windowEnd } } },
+      {
+        $group: {
+          _id: { y: { $year: { date: "$startAt", timezone: "Asia/Dhaka" } }, m: { $month: { date: "$startAt", timezone: "Asia/Dhaka" } } },
+          events: { $sum: 1 },
+          views: { $sum: "$stats.views" },
+          clicks: { $sum: "$stats.registrationClicks" },
+        },
+      },
+    ]),
+    Event.aggregate<{ _id: string; n: number }>([{ $match: { organizer: oid } }, { $group: { _id: "$category", n: { $sum: 1 } } }, { $sort: { n: -1 } }]),
+    Event.find({ organizer: oid })
+      .sort({ "stats.views": -1 })
+      .limit(5)
+      .select("title slug stats status startAt")
+      .lean(),
+  ]);
+
+  const months: { label: string; events: number; views: number; clicks: number }[] = [];
+  for (let i = -4; i <= 1; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    const hit = monthly.find((x) => x._id.y === d.getFullYear() && x._id.m === d.getMonth() + 1);
+    months.push({
+      label: d.toLocaleString("en-US", { month: "short" }),
+      events: hit?.events ?? 0,
+      views: hit?.views ?? 0,
+      clicks: hit?.clicks ?? 0,
+    });
+  }
+  const t = totals[0] ?? { events: 0, views: 0, clicks: 0, favorites: 0 };
+  return {
+    totals: { events: t.events, views: t.views, clicks: t.clicks, favorites: t.favorites, upcoming, pendingQuestions, newInquiries },
+    months,
+    byCategory: byCategory.map((c) => ({ category: c._id, count: c.n })),
+    top: top.map((e) => ({
+      id: String(e._id),
+      title: e.title,
+      slug: e.slug,
+      status: e.status,
+      startAt: e.startAt,
+      views: e.stats?.views ?? 0,
+      clicks: e.stats?.registrationClicks ?? 0,
+      favorites: e.stats?.favorites ?? 0,
+    })),
+  };
+}
+
+export async function sitemapEvents() {
+  await connectDB();
+  return Event.find({ status: "published" }).sort({ updatedAt: -1 }).limit(5000).select("slug updatedAt").lean();
+}
+
+export async function getOrganizerPublicProfile(username: string) {
+  if (!/^[a-z0-9_]{3,30}$/.test(username)) return null;
+  await connectDB();
+  const user = await User.findOne({ username, role: { $in: ["organizer", "admin"] }, status: "active" })
+    .select("name username organization avatar bio website createdAt")
+    .lean();
+  if (!user) return null;
+  return {
+    id: String(user._id),
+    name: user.name,
+    username: user.username,
+    organization: user.organization ?? "",
+    avatarUrl: user.avatar?.url ?? null,
+    bio: user.bio ?? "",
+    website: user.website ?? "",
+    createdAt: user.createdAt,
+  };
+}

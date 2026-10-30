@@ -20,7 +20,9 @@ async function main() {
   const email = arg("email")?.toLowerCase().trim();
   const name = arg("name")?.trim();
   const username = arg("username")?.toLowerCase().trim();
-  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Pass --email you@example.com');
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error(
+      "Pass --email you@example.com\n  In PowerShell, quote the separator so npm passes the flags through:\n  npm run create-admin '--' --email you@example.com --name \"Your Name\" --username yourname",
+    );
 
   await connectDB();
   await ensureDefaultCategories();

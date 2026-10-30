@@ -31,6 +31,9 @@ npm run create-admin -- --email you@example.com --name "Your Name" --username yo
 npm run dev                    # http://localhost:3000
 ```
 
+On Windows PowerShell, quote the `--` separator, otherwise npm swallows the flags:
+`npm run create-admin '--' --email you@example.com --name "Your Name" --username yourname`
+
 In development, emails (confirmation, password reset) are printed in the terminal instead of being sent, and uploaded images are stored in `./.uploads`.
 
 Demo accounts from `seed:demo`: `organizer@demo.test` and `student@demo.test`, password `demo-pass-123`.

@@ -20,7 +20,7 @@ Next.js 16 (App Router, Cache Components, Server Actions) · React 19 · TypeScr
 
 ## Quick start (local)
 
-Requirements: Node.js 20.9 or newer (22 recommended) and a MongoDB database (a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster or a local MongoDB).
+Requirements: Node.js 22.12 or newer (the latest Node 22 LTS or Node 24 is recommended) and a MongoDB database (a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster or a local MongoDB).
 
 ```bash
 npm install

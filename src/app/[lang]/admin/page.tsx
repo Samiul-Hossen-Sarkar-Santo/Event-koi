@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { CalendarDays, Flag, Scale, Tags, Users } from "lucide-react";
+import { CalendarDays, Flag, Scale, Tags, Users, Trash2 } from "lucide-react";
 import { Card, CardHeader, PageHeader, Skeleton, StatCard } from "@/components/ui/misc";
 import { requireAdmin } from "@/server/auth/session";
 import { adminOverview } from "@/server/services/admin";
 import { relativeTime } from "@/lib/datetime";
 import { getT } from "@/i18n/server";
+import { formatNumber } from "@/lib/datetime";
 import { msg } from "@/i18n/translate";
 
 export default function AdminHome() {
@@ -30,17 +31,18 @@ async function Content() {
     { href: "/admin/reports", label: msg("Open reports"), n: o.openReports, icon: Flag },
     { href: "/admin/appeals", label: msg("Pending appeals"), n: o.pendingAppeals, icon: Scale },
     { href: "/admin/categories", label: msg("Category suggestions"), n: o.pendingCategories, icon: Tags },
+    { href: "/admin/deletions", label: msg("Deletion requests"), n: o.pendingDeletions, icon: Trash2 },
   ];
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {queue.map((q) => (
           <Link key={q.href} href={q.href}>
             <Card className={`flex items-center justify-between p-4 hover:border-brand-300 ${q.n ? "border-brand-300 bg-brand-50/50" : ""}`}>
               <span className="flex items-center gap-2 text-sm font-medium text-slate-700">
                 <q.icon className="size-4 text-brand-700" aria-hidden /> {t(q.label)}
               </span>
-              <span className="text-xl font-bold text-ink">{q.n}</span>
+              <span className="text-xl font-bold text-ink">{formatNumber(q.n, lang)}</span>
             </Card>
           </Link>
         ))}

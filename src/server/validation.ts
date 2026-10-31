@@ -343,6 +343,15 @@ export const resolveReportSchema = z.object({
   note: optionalText(1000),
 });
 
+export const deletionRequestSchema = z.object({
+  reason: z.string().trim().min(10, "Tell the admins in a sentence why it should be deleted").max(1000, "Keep it under 1000 characters"),
+});
+
+export const deletionDecisionSchema = z.object({
+  decision: z.enum(["approved", "rejected"]),
+  response: optionalText(1000),
+});
+
 export const appealDecisionSchema = z.object({
   decision: z.enum(["approved", "rejected"]),
   response: optionalText(2000),

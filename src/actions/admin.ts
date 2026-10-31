@@ -9,6 +9,7 @@ import {
   adminDeleteQuestion,
   broadcast,
   decideAppeal,
+  decideDeletionRequest,
   resolveReport,
   setEventSuspended,
   setUserRestrictions,
@@ -23,6 +24,7 @@ import {
   appealDecisionSchema,
   broadcastSchema,
   categorySchema,
+  deletionDecisionSchema,
   moderationSchema,
   resolveReportSchema,
   restrictionsSchema,
@@ -125,6 +127,15 @@ export async function deleteQuestionAction(_p: ActionResult, fd: FormData) {
     const { user, ip } = await admin();
     await adminDeleteQuestion(user, idFrom(fd), ip);
     return "Question deleted.";
+  });
+}
+
+export async function deletionDecisionAction(_p: ActionResult, fd: FormData) {
+  return run(async () => {
+    const { user, ip } = await admin();
+    const data = parseForm(deletionDecisionSchema, fd);
+    await decideDeletionRequest(user, idFrom(fd), data.decision === "approved", data.response, ip);
+    return data.decision === "approved" ? "Event deleted and the organizer was notified." : "Request declined and the organizer was notified.";
   });
 }
 

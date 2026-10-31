@@ -96,3 +96,10 @@ Light, dark or system. The choice is stored in `localStorage` (`ek_theme`) and a
 ## Auth across tabs
 
 `components/layout/auth-sync.tsx` broadcasts the signed-in user id over a `BroadcastChannel` and re-checks `/api/session` when a tab becomes visible, so every tab follows the latest sign-in or sign-out.
+
+## Who can change an event
+
+- Only the organizer who created an event can edit it (admins included: an admin can edit only events they organized themselves).
+- Organizers cannot delete events. They send a deletion request with a reason from the edit page; it appears in **Admin → Deletion requests**. Approving deletes the event; declining keeps it. The organizer gets a notification either way. Organizers can cancel a pending request, and can still unpublish (move to drafts) at any time.
+- Admins can suspend, restore or delete any event directly from **Admin → Events**; the organizer is notified with the reason.
+- Deleting your own account still removes your events (part of the right to delete your data).

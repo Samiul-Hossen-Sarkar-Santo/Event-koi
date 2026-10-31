@@ -46,7 +46,6 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/orga
 
   return (
     <div className="space-y-8">
-      {sp.deleted === "1" && <Alert kind="success">Event deleted.</Alert>}
       {sp.saved === "draft" && <Alert kind="success">Saved as a draft. Only you can see it until you publish.</Alert>}
       {sp.saved === "1" && <Alert kind="success">Changes saved.</Alert>}
       {events.length === 0 ? (
@@ -72,6 +71,11 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/orga
                         {e.status !== "published" && (
                           <Badge tone={e.status === "suspended" ? "red" : "amber"} className="ml-2 capitalize">
                             {e.status}
+                          </Badge>
+                        )}
+                        {e.deletionRequestedAt && (
+                          <Badge tone="red" className="ml-2">
+                            Deletion requested
                           </Badge>
                         )}
                         <p className="text-sm text-slate-600">{formatEventWhen(e.startAt, e.endAt, lang)}</p>

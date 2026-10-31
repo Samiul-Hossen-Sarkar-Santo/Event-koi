@@ -1,6 +1,6 @@
 "use client";
 
-import { deleteEventAction, suggestCategoryAction } from "@/actions/events";
+import { cancelDeletionAction, requestDeletionAction, suggestCategoryAction } from "@/actions/events";
 import { answerQuestionAction, archiveQuestionAction, inquiryStatusAction, questionVisibilityAction } from "@/actions/organizer";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { CheckboxField, TextAreaField, TextField } from "@/components/ui/field";
@@ -8,6 +8,7 @@ import { controlClass } from "@/components/ui/styles";
 import { INQUIRY_STATUSES, INQUIRY_STATUS_LABELS, type InquiryStatus } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { formatDateTime } from "@/lib/datetime";
 
 export function SuggestCategoryForm() {
   return (
@@ -21,22 +22,41 @@ export function SuggestCategoryForm() {
   );
 }
 
-export function DeleteEventForm({ id, title }: { id: string; title: string }) {
-  const { t } = useT();
-  const [before, after] = t("This permanently removes {title}, its questions, sponsorship inquiries and saves. This cannot be undone. To hide it temporarily, unpublish it instead.").split("{title}");
+/**
+ * Organizers cannot delete events directly. They send a request with a reason and an
+ * admin decides. Until then they can cancel the request.
+ */
+export function DeletionRequestForm({ id, title, requestedAt, reason }: { id: string; title: string; requestedAt: string | null; reason: string }) {
+  const { t, lang } = useT();
+  if (requestedAt) {
+    return (
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+        <p className="font-semibold text-amber-900">{t("Deletion requested")}</p>
+        <p className="mt-1 text-sm text-amber-900">{t("You asked an admin to delete this event on {date}. It stays visible until they decide, and you will get a notification.", { date: formatDateTime(requestedAt, lang) })}</p>
+        {reason && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">“{reason}”</p>}
+        <ActionForm action={cancelDeletionAction} className="mt-3">
+          <input type="hidden" name="id" value={id} />
+          <SubmitButton variant="outline" size="sm" pendingText="Cancelling…">
+            Cancel request
+          </SubmitButton>
+        </ActionForm>
+      </div>
+    );
+  }
+  const [before, after] = t("Ask an admin to delete {title}. If they approve, the event, its questions, sponsorship inquiries and saves are removed for good. To hide it right away, unpublish it instead.").split("{title}");
   return (
     <details className="rounded-xl border border-red-200 bg-red-50/50 p-5">
-      <summary className="cursor-pointer font-semibold text-red-700">{t("Delete this event")}</summary>
+      <summary className="cursor-pointer font-semibold text-red-700">{t("Request deletion")}</summary>
       <p className="mt-2 text-sm text-slate-700">
         {before}
         <strong>{title}</strong>
         {after}
       </p>
-      <ActionForm action={deleteEventAction} className="mt-3">
+      <ActionForm action={requestDeletionAction} className="mt-3 space-y-3">
         <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="confirm" value="yes" />
-        <SubmitButton variant="danger" pendingText="Deleting…">
-          Delete permanently
+        <TextAreaField label="Why should it be deleted?" name="reason" rows={3} required minLength={10} maxLength={1000} hint="For example: the event was cancelled, or it was posted twice." />
+        <SubmitButton variant="danger" pendingText="Sending…">
+          Send deletion request
         </SubmitButton>
       </ActionForm>
     </details>

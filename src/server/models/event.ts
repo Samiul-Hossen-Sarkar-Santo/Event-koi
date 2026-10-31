@@ -29,6 +29,8 @@ export interface IEvent {
   coverImage?: { url: string; publicId: string } | null;
   status: EventStatus;
   moderation?: { reason?: string; at?: Date; by?: Types.ObjectId } | null;
+  /** Set when the organizer asks an admin to delete the event. */
+  deletionRequest?: { reason: string; at: Date } | null;
   stats: { views: number; registrationClicks: number; favorites: number };
   publishedAt?: Date | null;
   createdAt: Date;
@@ -87,6 +89,11 @@ const eventSchema = new Schema<IEvent>(
       default: null,
       _id: false,
     },
+    deletionRequest: {
+      type: { reason: { type: String, maxlength: 1000 }, at: Date },
+      default: null,
+      _id: false,
+    },
     stats: {
       views: { type: Number, default: 0 },
       registrationClicks: { type: Number, default: 0 },
@@ -102,6 +109,7 @@ eventSchema.index({ status: 1, startAt: 1 });
 eventSchema.index({ status: 1, category: 1, startAt: 1 });
 eventSchema.index({ status: 1, registrationDeadline: 1 });
 eventSchema.index({ organizer: 1, createdAt: -1 });
+eventSchema.index({ "deletionRequest.at": 1 }, { sparse: true });
 eventSchema.index(
   { title: "text", summary: "text", description: "text", venue: "text", city: "text" },
   { weights: { title: 10, summary: 5, venue: 2, city: 2, description: 1 }, name: "event_text" },

@@ -45,6 +45,7 @@ export function toEventCard(e: EventWithOrganizer): EventCardDTO {
       registrationClicks: e.stats?.registrationClicks ?? 0,
       favorites: e.stats?.favorites ?? 0,
     },
+    deletionRequestedAt: e.deletionRequest?.at ?? null,
     createdAt: e.createdAt,
   };
 }
@@ -69,6 +70,7 @@ export function toEventDetail(e: EventWithOrganizer): EventDetailDTO {
     sponsors: (e.sponsors ?? []).map((s) => ({ name: s.name, website: s.website ?? "", tier: s.tier })),
     faqs: (e.faqs ?? []).map((f) => ({ question: f.question, answer: f.answer })),
     moderationReason: e.status === "suspended" ? (e.moderation?.reason ?? "") : null,
+    deletionRequest: e.deletionRequest?.at ? { reason: e.deletionRequest.reason ?? "", at: e.deletionRequest.at } : null,
     updatedAt: e.updatedAt,
   };
 }

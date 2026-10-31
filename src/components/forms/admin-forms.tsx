@@ -3,6 +3,7 @@
 import {
   adminDeleteEventAction,
   appealDecisionAction,
+  deletionDecisionAction,
   broadcastAction,
   deleteQuestionAction,
   moderateCategoryAction,
@@ -165,6 +166,23 @@ export function AppealDecisionForm({ id }: { id: string }) {
         </SubmitButton>
         <SubmitButton size="sm" variant="outline" name="decision" value="rejected">
           Reject
+        </SubmitButton>
+      </div>
+    </ActionForm>
+  );
+}
+
+export function DeletionDecisionForm({ id }: { id: string }) {
+  return (
+    <ActionForm action={deletionDecisionAction} className="space-y-2">
+      <input type="hidden" name="id" value={id} />
+      <TextAreaField label="Message to the organizer" name="response" rows={2} optional maxLength={1000} />
+      <div className="flex flex-wrap gap-2">
+        <SubmitButton size="sm" variant="danger" name="decision" value="approved" pendingText="Saving…">
+          Approve and delete
+        </SubmitButton>
+        <SubmitButton size="sm" variant="outline" name="decision" value="rejected" pendingText="Saving…">
+          Keep the event
         </SubmitButton>
       </div>
     </ActionForm>

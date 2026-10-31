@@ -62,6 +62,8 @@ export type EventCardDTO = {
   status: EventStatus;
   organizer: OrganizerSummary;
   stats: { views: number; registrationClicks: number; favorites: number };
+  /** When the organizer asked an admin to delete this event, if they did. */
+  deletionRequestedAt: Date | null;
   createdAt: Date;
 };
 
@@ -78,6 +80,7 @@ export type EventDetailDTO = EventCardDTO & {
   sponsors: { name: string; website: string; tier: SponsorTier }[];
   faqs: { question: string; answer: string }[];
   moderationReason: string | null;
+  deletionRequest: { reason: string; at: Date } | null;
   updatedAt: Date;
 };
 

@@ -2,16 +2,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clearDb, startDb, stopDb } from "./setup-db";
 import { registerUser, authenticate, requestPasswordReset } from "@/server/services/auth";
 import { ensureDefaultCategories } from "@/server/services/categories";
-import { browseEvents, createEvent, deleteEvent, getEventBySlug, updateEvent } from "@/server/services/events";
+import { browseEvents, cancelEventDeletionRequest, createEvent, getEventBySlug, getEventForEdit, requestEventDeletion, updateEvent } from "@/server/services/events";
 import { askQuestion, toggleFavorite, listPublicQuestions, answerQuestion } from "@/server/services/engagement";
 import { deleteAccount } from "@/server/services/account";
-import { setUserStatus } from "@/server/services/admin";
+import { adminDeleteEvent, adminListDeletionRequests, decideDeletionRequest, setUserStatus } from "@/server/services/admin";
 import { hitRateLimit } from "@/server/security/rate-limit";
 import { toSessionUser } from "@/server/auth/session";
 import { eventSchema } from "@/server/validation";
 import { User } from "@/server/models/user";
 import { Event } from "@/server/models/event";
-import { Question } from "@/server/models/misc";
+import { Notification, Question } from "@/server/models/misc";
 import type { SessionUser } from "@/lib/types";
 
 beforeAll(startDb);
@@ -94,9 +94,53 @@ describe("events", () => {
     await updateEvent(org, id, eventInput({ title: "Line Follower Challenge 2" }), null);
     expect((await Event.findById(id).lean())?.title).toBe("Line Follower Challenge 2");
 
-    await expect(deleteEvent(other, id)).rejects.toThrow(/your own events/);
-    await deleteEvent(org, id);
+    expect(await getEventBySlug(slug, null)).not.toBeNull();
+  });
+
+  it("lets only the organizer edit, and routes deletion through an admin", async () => {
+    const org = await makeUser("organizer", "Org");
+    const boss = await makeUser("organizer", "Boss");
+    await User.updateOne({ _id: boss.id }, { role: "admin" });
+    const admin = { ...boss, role: "admin" as const };
+    const { id, slug } = await createEvent(org, eventInput(), null);
+
+    // Admins moderate; they cannot edit someone else's event.
+    await expect(getEventForEdit(id, admin)).rejects.toThrow(/your own events/);
+    await expect(updateEvent(admin, id, eventInput({ title: "Admin edit" }), null)).rejects.toThrow(/your own events/);
+    const seenByAdmin = await getEventBySlug(slug, admin);
+    expect(seenByAdmin?.isOwner).toBe(false);
+    expect(seenByAdmin?.isAdmin).toBe(true);
+
+    // Organizers ask; others cannot ask for them.
+    await expect(requestEventDeletion(admin, id, "Please delete this one")).rejects.toThrow(/your own events/);
+    await requestEventDeletion(org, id, "The event was cancelled by the venue.");
+    await expect(requestEventDeletion(org, id, "Again please, it was cancelled")).rejects.toThrow(/already asked/);
+    expect((await adminListDeletionRequests()).map((e) => e.id)).toEqual([id]);
+
+    // Cancel, ask again, admin declines: event stays and the organizer is told.
+    await cancelEventDeletionRequest(org, id);
+    expect(await adminListDeletionRequests()).toHaveLength(0);
+    await requestEventDeletion(org, id, "The event was cancelled by the venue.");
+    await decideDeletionRequest(admin, id, false, "Unpublish it instead.", "127.0.0.1");
+    expect(await Event.findById(id).lean()).not.toBeNull();
+    expect((await Event.findById(id).lean())?.deletionRequest).toBeNull();
+
+    // Ask again, admin approves: event is gone and the organizer is told.
+    await requestEventDeletion(org, id, "The event was cancelled by the venue.");
+    await decideDeletionRequest(admin, id, true, "", "127.0.0.1");
     expect(await getEventBySlug(slug, null)).toBeNull();
+    const notes = await Notification.find({ user: org.id }).sort({ createdAt: 1 }).lean();
+    expect(notes.map((n) => n.title)).toEqual(['Your request to delete "Line Follower Challenge" was declined', 'Your event "Line Follower Challenge" was deleted']);
+  });
+
+  it("lets an admin delete any event directly and notifies the organizer", async () => {
+    const org = await makeUser("organizer", "Org");
+    const boss = await makeUser("organizer", "Boss");
+    await User.updateOne({ _id: boss.id }, { role: "admin" });
+    const { id, slug } = await createEvent(org, eventInput(), null);
+    await adminDeleteEvent({ ...boss, role: "admin" }, id, "Spam listing", "127.0.0.1");
+    expect(await getEventBySlug(slug, null)).toBeNull();
+    expect((await Notification.findOne({ user: org.id }).lean())?.body).toBe("Spam listing");
   });
 
   it("hides drafts from the public but not from the owner", async () => {

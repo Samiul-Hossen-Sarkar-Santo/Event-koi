@@ -111,20 +111,25 @@ export async function platformCounts() {
   return { upcoming, organizers };
 }
 
-function canManage(viewer: SessionUser | null, organizerId: string) {
-  return Boolean(viewer && (viewer.role === "admin" || viewer.id === organizerId));
+/** Only the organizer who owns an event may edit it or ask for it to be deleted. Admins moderate instead. */
+function isOwner(viewer: SessionUser | null, organizerId: string) {
+  return Boolean(viewer && viewer.id === organizerId);
 }
 
-/** Public event page data. Non-published events are visible only to their organizer and admins. */
-export async function getEventBySlug(slug: string, viewer: SessionUser | null): Promise<{ event: EventDetailDTO; canManage: boolean } | null> {
+/**
+ * Public event page data. Non-published events are visible only to their organizer
+ * and to admins (who need to see them to moderate).
+ */
+export async function getEventBySlug(slug: string, viewer: SessionUser | null): Promise<{ event: EventDetailDTO; isOwner: boolean; isAdmin: boolean } | null> {
   if (!/^[a-z0-9-]{1,90}$/.test(slug)) return null;
   await connectDB();
   const doc = await Event.findOne({ slug }).populate("organizer", ORGANIZER_FIELDS).lean<EventWithOrganizer>();
   if (!doc) return null;
   const event = toEventDetail(doc);
-  const manage = canManage(viewer, event.organizer.id);
-  if (event.status !== "published" && !manage) return null;
-  return { event, canManage: manage };
+  const owner = isOwner(viewer, event.organizer.id);
+  const admin = viewer?.role === "admin";
+  if (event.status !== "published" && !owner && !admin) return null;
+  return { event, isOwner: owner, isAdmin: admin };
 }
 
 /** Lightweight lookup for metadata (no auth: only published events). */
@@ -143,7 +148,7 @@ export async function getEventForEdit(id: string, user: SessionUser): Promise<Ev
   const doc = await Event.findById(id).populate("organizer", ORGANIZER_FIELDS).lean<EventWithOrganizer>();
   if (!doc) throw new AppError("Event not found.", "NOT_FOUND");
   const event = toEventDetail(doc);
-  if (!canManage(user, event.organizer.id)) throw new AppError("You can only edit your own events.", "FORBIDDEN");
+  if (!isOwner(user, event.organizer.id)) throw new AppError("You can only edit your own events.", "FORBIDDEN");
   return event;
 }
 
@@ -214,8 +219,8 @@ export async function updateEvent(user: SessionUser, id: string, input: EventInp
   await connectDB();
   const event = await Event.findById(id);
   if (!event) throw new AppError("Event not found.", "NOT_FOUND");
-  if (!canManage(user, String(event.organizer))) throw new AppError("You can only edit your own events.", "FORBIDDEN");
-  if (user.role !== "admin") assertCanPost(user);
+  if (!isOwner(user, String(event.organizer))) throw new AppError("You can only edit your own events.", "FORBIDDEN");
+  assertCanPost(user);
   if (event.category !== input.category && !(await isSelectableCategory(input.category))) {
     throw new AppError("Choose a category from the list.", "BAD_REQUEST", { category: "Invalid category" });
   }
@@ -241,14 +246,31 @@ export async function updateEvent(user: SessionUser, id: string, input: EventInp
   return { id: String(event._id), slug: event.slug, status: event.status };
 }
 
-export async function deleteEvent(user: SessionUser, id: string) {
+/**
+ * Organizers cannot delete events themselves: they ask, and an admin decides.
+ * (An admin who organized the event can delete it from the admin panel directly.)
+ */
+export async function requestEventDeletion(user: SessionUser, id: string, reason: string) {
   if (!Types.ObjectId.isValid(id)) throw new AppError("Event not found.", "NOT_FOUND");
   await connectDB();
-  const event = await Event.findById(id);
+  const event = await Event.findById(id).select("title organizer deletionRequest");
   if (!event) throw new AppError("Event not found.", "NOT_FOUND");
-  if (!canManage(user, String(event.organizer))) throw new AppError("You can only delete your own events.", "FORBIDDEN");
-  await purgeEvent(event._id, event.coverImage?.publicId);
-  return { title: event.title, organizerId: String(event.organizer) };
+  if (!isOwner(user, String(event.organizer))) throw new AppError("You can only request deletion of your own events.", "FORBIDDEN");
+  if (event.deletionRequest?.at) throw new AppError("You have already asked to delete this event. An admin will review it soon.");
+  event.deletionRequest = { reason, at: new Date() };
+  await event.save();
+  return { title: event.title };
+}
+
+export async function cancelEventDeletionRequest(user: SessionUser, id: string) {
+  if (!Types.ObjectId.isValid(id)) throw new AppError("Event not found.", "NOT_FOUND");
+  await connectDB();
+  const event = await Event.findById(id).select("title organizer deletionRequest");
+  if (!event) throw new AppError("Event not found.", "NOT_FOUND");
+  if (!isOwner(user, String(event.organizer))) throw new AppError("You can only manage your own events.", "FORBIDDEN");
+  event.deletionRequest = null;
+  await event.save();
+  return { title: event.title };
 }
 
 /** Remove an event and everything that hangs off it. */

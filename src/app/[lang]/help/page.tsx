@@ -38,6 +38,10 @@ const SECTIONS: { id: string; title: string; faqs: { q: string; a: React.ReactNo
       },
       { q: "Does it cost anything?", a: "No. Posting events is free." },
       { q: "Can I save a draft?", a: "Yes. Drafts are visible only to you until you publish them." },
+      {
+        q: "How do I delete an event?",
+        a: "Open the event's edit page and use “Request deletion” with a short reason. An admin reviews it and you get a notification with the decision. To hide an event straight away, unpublish it (move it to drafts).",
+      },
       { q: "My category is not listed.", a: "Choose “Other” and suggest a new category on the event form. An admin reviews suggestions." },
       { q: "Can I copy an event from somewhere else?", a: "Yes. On the new event page, use “Import from Facebook or another page” with a link, or paste the event's text. The form is filled in for you; check every field before publishing." },
       {
@@ -101,6 +105,10 @@ const SECTIONS_BN: typeof SECTIONS = [
       },
       { q: "কোনো খরচ আছে?", a: "না। ইভেন্ট পোস্ট করা বিনামূল্যে।" },
       { q: "খসড়া সেভ করা যায়?", a: "হ্যাঁ। প্রকাশ না করা পর্যন্ত খসড়া শুধু আপনিই দেখতে পান।" },
+      {
+        q: "ইভেন্ট মুছব কীভাবে?",
+        a: "ইভেন্টের সম্পাদনা পেজে গিয়ে সংক্ষিপ্ত কারণসহ “মুছে ফেলার অনুরোধ” পাঠান। একজন অ্যাডমিন বিষয়টি দেখবেন এবং সিদ্ধান্ত নোটিফিকেশনে জানিয়ে দেওয়া হবে। সঙ্গে সঙ্গে লুকাতে চাইলে ইভেন্টটি অপ্রকাশিত করুন (খসড়ায় সরান)।",
+      },
       { q: "আমার ক্যাটাগরি তালিকায় নেই।", a: "“অন্যান্য” বেছে নিন এবং ইভেন্ট ফর্ম থেকে নতুন ক্যাটাগরির প্রস্তাব দিন। একজন অ্যাডমিন প্রস্তাবগুলো দেখেন।" },
       { q: "অন্য কোথাও থেকে ইভেন্টের তথ্য আনা যায়?", a: "হ্যাঁ। নতুন ইভেন্ট পেজে “Facebook বা অন্য পেজ থেকে ইমপোর্ট” ব্যবহার করে লিংক দিন বা ইভেন্টের লেখা পেস্ট করুন। ফর্মটি আগে থেকে পূরণ হয়ে যাবে, প্রকাশের আগে সব ঘর দেখে নিন।" },
       {

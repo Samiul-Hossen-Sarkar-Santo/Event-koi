@@ -12,7 +12,7 @@ import {
   Globe,
   Mail,
   MapPin,
-  Pencil,
+  Pencil, Shield,
   Phone,
   Ticket,
   Trophy,
@@ -92,9 +92,8 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
   const [{ slug }, sp, viewer] = await Promise.all([params, searchParams, getCurrentUser()]);
   const found = await getEventBySlug(slug, viewer);
   if (!found) notFound();
-  const { event, canManage } = found;
+  const { event, isOwner, isAdmin } = found;
   const now = new Date();
-  const isOwner = viewer?.id === event.organizer.id;
 
   const [categories, questions, saved, similar] = await Promise.all([
     getCategoryMap(),
@@ -140,10 +139,18 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
         <div className="space-y-3">
           {sp.created === "1" && <Alert kind="success" title="Your event is live!">Share the link below so people can find it.</Alert>}
           {sp.updated === "1" && <Alert kind="success">Changes saved.</Alert>}
-          {event.status === "draft" && canManage && <Alert kind="warning" title="Draft">Only you can see this page. Publish it from the edit page when you are ready.</Alert>}
-          {event.status === "suspended" && canManage && (
+          {event.status === "draft" && isOwner && <Alert kind="warning" title="Draft">Only you can see this page. Publish it from the edit page when you are ready.</Alert>}
+          {event.status === "draft" && !isOwner && isAdmin && <Alert kind="warning" title="Draft">Only the organizer and admins can see this page.</Alert>}
+          {event.status === "suspended" && (isOwner || isAdmin) && (
             <Alert kind="error" title="This event is suspended by moderators and hidden from the public.">
-              {event.moderationReason ? `${t("Reason: {reason}.", { reason: event.moderationReason })} ` : ""}{t("Edit the event to fix the problem, then contact us to request a review.")}</Alert>
+              {event.moderationReason ? `${t("Reason: {reason}.", { reason: event.moderationReason })} ` : ""}
+              {isOwner ? t("Edit the event to fix the problem, then contact us to request a review.") : null}
+            </Alert>
+          )}
+          {event.deletionRequest && (isOwner || isAdmin) && (
+            <Alert kind="warning" title="Deletion requested">
+              {isOwner ? t("An admin will review your request. The event stays visible until then.") : t("The organizer asked for this event to be deleted. Review it in the admin panel.")}
+            </Alert>
           )}
         </div>
 
@@ -360,9 +367,14 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
                       <CalendarPlus className="size-4" aria-hidden /> {t("Add to calendar")}</a>
                   )}
                 </div>
-                {canManage && (
+                {isOwner && (
                   <ButtonLink href={`/organizer/events/${event.id}/edit`} variant="dark" className="w-full">
                     <Pencil className="size-4" aria-hidden /> {t("Edit event")}</ButtonLink>
+                )}
+                {isAdmin && !isOwner && (
+                  <ButtonLink href={`/admin/events?q=${encodeURIComponent(event.title)}`} variant="outline" className="w-full">
+                    <Shield className="size-4" aria-hidden /> {t("Moderate in admin panel")}
+                  </ButtonLink>
                 )}
               </div>
 

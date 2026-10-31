@@ -26,7 +26,7 @@ export async function adminOverview() {
   await connectDB();
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * 86400_000);
-  const [users, organizers, newUsers, events, upcoming, suspended, openReports, pendingAppeals, pendingCategories, recentLogs] = await Promise.all([
+  const [users, organizers, newUsers, events, upcoming, suspended, openReports, pendingAppeals, pendingCategories, pendingDeletions, recentLogs] = await Promise.all([
     User.countDocuments({}),
     User.countDocuments({ role: "organizer" }),
     User.countDocuments({ createdAt: { $gte: weekAgo } }),
@@ -36,9 +36,10 @@ export async function adminOverview() {
     Report.countDocuments({ status: "open" }),
     Appeal.countDocuments({ status: "pending" }),
     Category.countDocuments({ status: "pending" }),
+    Event.countDocuments({ "deletionRequest.at": { $type: "date" } }),
     listAudit(1, 8).then((r) => r.items),
   ]);
-  return { users, organizers, newUsers, events, upcoming, suspended, openReports, pendingAppeals, pendingCategories, recentLogs };
+  return { users, organizers, newUsers, events, upcoming, suspended, openReports, pendingAppeals, pendingCategories, pendingDeletions, recentLogs };
 }
 
 /* --------------------------------- Events --------------------------------- */
@@ -93,6 +94,51 @@ export async function adminDeleteEvent(admin: SessionUser, eventId: string, reas
   await purgeEvent(event._id, event.coverImage?.publicId);
   await notify(event.organizer, { kind: "moderation", title: `Your event "${event.title}" was removed`, body: reason || "It was removed by a moderator for breaking our Community Guidelines." });
   await audit({ actorId: admin.id, action: "event.delete", summary: `Deleted "${event.title}"${reason ? `: ${reason}` : ""}`, targetType: "Event", targetId: eventId, ip });
+}
+
+/* --------------------------- Deletion requests --------------------------- */
+
+/** Events whose organizers asked for them to be deleted, oldest request first. */
+export async function adminListDeletionRequests(): Promise<(EventCardDTO & { deletionReason: string })[]> {
+  await connectDB();
+  const docs = await Event.find({ "deletionRequest.at": { $type: "date" } })
+    .sort({ "deletionRequest.at": 1 })
+    .limit(100)
+    .select("-description -rules -prizes -schedule -faqs -sponsors -speakers")
+    .populate("organizer", ORGANIZER_FIELDS)
+    .lean<EventWithOrganizer[]>();
+  return docs.map((d) => ({ ...toEventCard(d), deletionReason: d.deletionRequest?.reason ?? "" }));
+}
+
+export async function decideDeletionRequest(admin: SessionUser, eventId: string, approve: boolean, response: string, ip: string) {
+  assertId(eventId, "Event");
+  await connectDB();
+  const event = await Event.findById(eventId).select("title slug organizer coverImage deletionRequest").lean();
+  if (!event || !event.deletionRequest?.at) throw new AppError("This deletion request was not found or was already handled.", "NOT_FOUND");
+  if (approve) {
+    await purgeEvent(event._id, event.coverImage?.publicId);
+    await notify(event.organizer, {
+      kind: "moderation",
+      title: `Your event "${event.title}" was deleted`,
+      body: response || "An admin approved your request to delete it.",
+    });
+  } else {
+    await Event.updateOne({ _id: event._id }, { $set: { deletionRequest: null } });
+    await notify(event.organizer, {
+      kind: "moderation",
+      title: `Your request to delete "${event.title}" was declined`,
+      body: response || "An admin reviewed your request and kept the event. You can still edit it or unpublish it.",
+      link: `/organizer/events/${event._id}/edit`,
+    });
+  }
+  await audit({
+    actorId: admin.id,
+    action: approve ? "event.delete_request_approved" : "event.delete_request_declined",
+    summary: `${approve ? "Approved" : "Declined"} deletion of "${event.title}"${response ? `: ${response}` : ""}`,
+    targetType: "Event",
+    targetId: eventId,
+    ip,
+  });
 }
 
 /* --------------------------------- Users --------------------------------- */

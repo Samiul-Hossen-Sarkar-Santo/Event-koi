@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import { refresh, updateTag } from "next/cache";
 import { CATEGORIES_TAG } from "@/server/cache";
 import { getCurrentUser } from "@/server/auth/session";
-import { createEvent, deleteEvent, updateEvent } from "@/server/services/events";
+import { cancelEventDeletionRequest, createEvent, requestEventDeletion, updateEvent } from "@/server/services/events";
 import { suggestCategory } from "@/server/services/categories";
 import { audit } from "@/server/services/audit";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/security/rate-limit";
 import { getClientIp } from "@/server/security/request";
-import { eventSchema, suggestCategorySchema } from "@/server/validation";
+import { deletionRequestSchema, eventSchema, suggestCategorySchema } from "@/server/validation";
 import { AppError, toActionError, type ActionResult } from "@/server/errors";
 import { formFile, isObjectId, parseForm } from "./helpers";
 import { fetchCoverImage, importFromText, importFromUrl } from "@/server/services/event-import";
@@ -57,18 +57,34 @@ export async function updateEventAction(_prev: ActionResult, formData: FormData)
   redirect(target);
 }
 
-export async function deleteEventAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+/** Organizers ask an admin to delete their event; they cannot delete it themselves. */
+export async function requestDeletionAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   try {
     const user = await organizer();
     const id = formData.get("id");
     if (!isObjectId(id)) throw new AppError("Event not found.", "NOT_FOUND");
-    if (formData.get("confirm") !== "yes") return { ok: false, error: "Please confirm deletion." };
-    const { title } = await deleteEvent(user, id);
-    await audit({ actorId: user.id, action: "event.delete_own", summary: `Deleted own event "${title}"`, targetType: "Event", targetId: id, ip: await getClientIp() });
+    const { reason } = parseForm(deletionRequestSchema, formData);
+    const { title } = await requestEventDeletion(user, id, reason);
+    await audit({ actorId: user.id, action: "event.delete_requested", summary: `Asked to delete "${title}": ${reason}`, targetType: "Event", targetId: id, ip: await getClientIp() });
+    refresh();
+    return { ok: true, message: "Request sent. An admin will review it, and you will get a notification with the decision." };
   } catch (err) {
     return toActionError(err);
   }
-  redirect("/organizer/events?deleted=1");
+}
+
+export async function cancelDeletionAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  try {
+    const user = await organizer();
+    const id = formData.get("id");
+    if (!isObjectId(id)) throw new AppError("Event not found.", "NOT_FOUND");
+    const { title } = await cancelEventDeletionRequest(user, id);
+    await audit({ actorId: user.id, action: "event.delete_request_cancelled", summary: `Cancelled deletion request for "${title}"`, targetType: "Event", targetId: id, ip: await getClientIp() });
+    refresh();
+    return { ok: true, message: "Deletion request cancelled." };
+  } catch (err) {
+    return toActionError(err);
+  }
 }
 
 export async function suggestCategoryAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {

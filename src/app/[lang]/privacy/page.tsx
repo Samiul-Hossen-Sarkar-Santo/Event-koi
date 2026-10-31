@@ -218,7 +218,7 @@ export default function PrivacyPage() {
           </tr>
           <tr>
             <td>Events</td>
-            <td>Until the organizer or a moderator deletes them, or the organizer&apos;s account is deleted</td>
+            <td>Until a moderator deletes them (organizers can ask us to), or the organizer&apos;s account is deleted</td>
           </tr>
           <tr>
             <td>Questions and sponsorship inquiries</td>

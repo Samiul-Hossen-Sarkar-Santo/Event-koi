@@ -12,7 +12,7 @@ import {
   Globe,
   Mail,
   MapPin,
-  Pencil, Shield,
+  Pencil, Shield, Eye, History, Lock,
   Phone,
   Ticket,
   Trophy,
@@ -23,16 +23,15 @@ import { Alert, Avatar, Badge, Card, Container, RichText, Skeleton } from "@/com
 import { ButtonLink } from "@/components/ui/button";
 import { EventCover, EventGrid } from "@/components/events/event-card";
 import { CategoryIcon } from "@/components/events/category-icon";
-import { FavoriteButton, ReportForm, ShareButtons } from "@/components/events/event-actions";
+import { FavoriteButton, ReportForm, ReportLink, ShareButtons } from "@/components/events/event-actions";
 import { AskQuestionForm, SponsorInquiryForm } from "@/components/events/event-forms";
 import { getCurrentUser } from "@/server/auth/session";
-import { getEventBySlug, getPublishedEventMeta, listUpcoming, recordView } from "@/server/services/events";
+import { getEventBySlug, getOwnerStats, getPublishedEventMeta, listUpcoming, recordVisit } from "@/server/services/events";
 import { getCategoryMap } from "@/server/services/categories";
 import { isFavorite, listPublicQuestions } from "@/server/services/engagement";
-import { hitRateLimit, RATE_LIMITS } from "@/server/security/rate-limit";
-import { getClientIp } from "@/server/security/request";
+import { getVisitorKey } from "@/server/security/request";
 import { publicSettings } from "@/server/env";
-import { formatDateTime, formatEventWhen, relativeTime } from "@/lib/datetime";
+import { formatCompact, formatDateTime, formatEventWhen, formatNumber, relativeTime } from "@/lib/datetime";
 import { SPONSOR_TIER_LABELS, EVENT_MODE_LABELS } from "@/lib/constants";
 import { imageUrl, truncate } from "@/lib/utils";
 import type { CategoryDTO, EventDetailDTO } from "@/lib/types";
@@ -107,12 +106,10 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
   const returnTo = `/events/${event.slug}`;
 
   if (event.status === "published" && !isOwner) {
-    const ip = await getClientIp();
-    after(async () => {
-      const r = await hitRateLimit(`view:${ip}:${event.id}`, ...RATE_LIMITS.viewPerIpEvent);
-      if (r.ok) await recordView(event.id);
-    });
+    const visitor = await getVisitorKey(viewer?.id);
+    after(() => recordVisit(event.id, "view", visitor).catch(() => false));
   }
+  const ownerStats = isOwner ? await getOwnerStats(event.id, viewer!.id) : null;
 
   const ended = (event.endAt ?? event.startAt) < now;
   const closed = Boolean(event.registrationDeadline && event.registrationDeadline < now);
@@ -172,6 +169,12 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
               )}
               <Badge tone={event.mode === "in_person" ? "slate" : "blue"}>{t(EVENT_MODE_LABELS[event.mode])}</Badge>
               {ended && <Badge>Ended</Badge>}
+              {event.stats.views > 0 && (
+                <span className="inline-flex items-center gap-1 text-xs text-slate-500" title={t("Counted once per person")}>
+                  <Eye className="size-3.5" aria-hidden />
+                  {t(event.stats.views === 1 ? "{count} view" : "{count} views", { count: formatCompact(event.stats.views, lang) })}
+                </span>
+              )}
             </div>
             <h1 className="mt-3 text-3xl font-extrabold text-ink sm:text-4xl">{event.title}</h1>
             <p className="mt-3 text-lg text-slate-600">{event.summary}</p>
@@ -296,7 +299,7 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
 
             {!isOwner && (
               <div className="mt-10 border-t border-line pt-4">
-                <ReportForm targetType="event" targetId={event.id} signedIn={Boolean(viewer)} returnTo={returnTo} label="Report this event" />
+                <ReportForm id="report" targetType="event" targetId={event.id} signedIn={Boolean(viewer)} returnTo={returnTo} label="Report this event" />
               </div>
             )}
           </div>
@@ -380,6 +383,11 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
                     <Shield className="size-4" aria-hidden /> {t("Moderate in admin panel")}
                   </ButtonLink>
                 )}
+                {isAdmin && (
+                  <ButtonLink href={`/admin/events/${event.id}/history`} variant="ghost" size="sm" className="w-full">
+                    <History className="size-4" aria-hidden /> {t("Edit history")}
+                  </ButtonLink>
+                )}
               </div>
 
               {(event.contact.email || event.contact.phone || event.contact.website || event.contact.facebook) && (
@@ -419,10 +427,39 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
                   </ul>
                 </div>
               )}
+              {ownerStats && (
+                <div className="mt-5 rounded-lg bg-slate-50 p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <Lock className="size-3.5" aria-hidden /> {t("Only you can see this")}
+                  </p>
+                  <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
+                    {[
+                      { label: t("Views"), value: ownerStats.views },
+                      { label: t("Register clicks"), value: ownerStats.registrationClicks },
+                      { label: t("Saves"), value: ownerStats.favorites },
+                    ].map((s) => (
+                      <div key={s.label}>
+                        <dd className="text-lg font-bold text-ink">{formatNumber(s.value, lang)}</dd>
+                        <dt className="text-xs text-slate-500">{s.label}</dt>
+                      </div>
+                    ))}
+                  </dl>
+                  {ownerStats.views > 0 && (
+                    <p className="mt-2 text-center text-xs text-slate-500">
+                      {t("{ctr}% of viewers clicked Register", { ctr: formatNumber(Math.round((ownerStats.registrationClicks / ownerStats.views) * 1000) / 10, lang) })}
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="mt-5 border-t border-line pt-4">
                 <p className="mb-2 text-sm font-semibold text-ink">{t("Share")}</p>
                 <ShareButtons url={pageUrl} title={event.title} />
               </div>
+              {!isOwner && (
+                <div className="mt-4 border-t border-line pt-3 text-right">
+                  <ReportLink signedIn={Boolean(viewer)} returnTo={returnTo} />
+                </div>
+              )}
             </Card>
             <p className="mt-3 px-1 text-xs leading-relaxed text-slate-500">
               {t("Event Koi lists this event on behalf of its organizer and does not run it. Check details with the organizer before paying any fee.")}{" "}<Link href="/disclaimer" className="underline">{t("Learn more")}</Link>

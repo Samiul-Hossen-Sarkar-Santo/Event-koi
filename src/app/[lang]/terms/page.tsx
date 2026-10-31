@@ -109,6 +109,10 @@ export default function TermsPage() {
           edit page and an admin decides. We may decline while people have registered or paid, or while we look into a complaint. You can still correct your event&apos;s details.
         </li>
         <li>
+          We keep a history of every change you save to an event, so moderators can see what a listing said before it was edited. Each event page shows how many people have
+          viewed it.
+        </li>
+        <li>
           If you use the event importer, you will only import events that you organize or have permission to post, and you will check and correct the imported details before publishing.
           Imported text and images are your content under these Terms.
         </li>

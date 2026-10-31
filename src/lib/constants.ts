@@ -108,13 +108,14 @@ export const WHEN_LABELS: Record<WhenFilter, string> = {
   past: msg("Past events"),
 };
 
-export const SORTS = ["soonest", "newest", "deadline", "popular"] as const;
+export const SORTS = ["soonest", "newest", "deadline", "popular", "most_viewed"] as const;
 export type SortOption = (typeof SORTS)[number];
 export const SORT_LABELS: Record<SortOption, string> = {
   soonest: msg("Happening soonest"),
   newest: msg("Recently added"),
   deadline: msg("Registration closing soon"),
   popular: msg("Most popular"),
+  most_viewed: msg("Most viewed"),
 };
 
 /** Organizers may unpublish an event on their own only this long after it was first published. */

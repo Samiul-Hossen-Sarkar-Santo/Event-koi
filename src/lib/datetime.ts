@@ -158,3 +158,9 @@ export function relativeTime(d: Date | string | null | undefined, now: Date = ne
 export function toIcsDate(d: Date): string {
   return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
+
+/** Short counts like 1.2K (English) or ১.২ হা (Bangla). */
+export function formatCompact(n: number, lang: DateLang = "en"): string {
+  if (n < 1000) return formatNumber(n, lang);
+  return new Intl.NumberFormat(lang === "bn" ? "bn-BD" : "en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+}

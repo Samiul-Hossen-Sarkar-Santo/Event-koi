@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useOptimistic, useState } from "react";
+import { useActionState, useEffect, useOptimistic, useState } from "react";
 import Link from "next/link";
 import { Heart, Share2, Link2, Check, Flag } from "lucide-react";
 import { toggleFavoriteAction, reportAction } from "@/actions/engagement";
@@ -90,9 +90,18 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
   );
 }
 
-export function ReportForm({ targetType, targetId, signedIn, returnTo, label: rawLabel = "Report" }: { targetType: "event" | "user" | "question"; targetId: string; signedIn: boolean; returnTo: string; label?: string }) {
+export function ReportForm({ id, targetType, targetId, signedIn, returnTo, label: rawLabel = "Report" }: { id?: string; targetType: "event" | "user" | "question"; targetId: string; signedIn: boolean; returnTo: string; label?: string }) {
   const { t } = useT();
   const label = t(rawLabel);
+  // Opened from "Report" elsewhere on the page or after signing in (…#report): show the form.
+  useEffect(() => {
+    if (!id || window.location.hash !== `#${id}`) return;
+    const el = document.getElementById(id);
+    if (el instanceof HTMLDetailsElement) {
+      el.open = true;
+      el.scrollIntoView({ block: "center" });
+    }
+  }, [id]);
   if (!signedIn) {
     return (
       <Link href={`/login?next=${encodeURIComponent(returnTo)}`} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-red-700">
@@ -101,7 +110,7 @@ export function ReportForm({ targetType, targetId, signedIn, returnTo, label: ra
     );
   }
   return (
-    <details className="group">
+    <details id={id} className="group scroll-mt-24">
       <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm text-slate-500 hover:text-red-700 [&::-webkit-details-marker]:hidden">
         <Flag className="size-4" aria-hidden /> {label}
       </summary>
@@ -117,5 +126,37 @@ export function ReportForm({ targetType, targetId, signedIn, returnTo, label: ra
         </ActionForm>
       </div>
     </details>
+  );
+}
+
+/**
+ * Small, quiet "Report" link near the share buttons. It opens the full report form
+ * further down the page (id="report"), so the option is easy to find but not in the way.
+ */
+export function ReportLink({ signedIn, returnTo, targetId = "report" }: { signedIn: boolean; returnTo: string; targetId?: string }) {
+  const { t } = useT();
+  const cls = "inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-red-700";
+  if (!signedIn) {
+    return (
+      <Link href={`/login?next=${encodeURIComponent(`${returnTo}#${targetId}`)}`} className={cls}>
+        <Flag className="size-3.5" aria-hidden /> {t("Something wrong? Report this event")}
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={cls}
+      onClick={() => {
+        const el = document.getElementById(targetId);
+        if (el instanceof HTMLDetailsElement) {
+          el.open = true;
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.querySelector<HTMLElement>("select, textarea")?.focus({ preventScroll: true });
+        }
+      }}
+    >
+      <Flag className="size-3.5" aria-hidden /> {t("Something wrong? Report this event")}
+    </button>
   );
 }

@@ -65,7 +65,7 @@ export default function CookiesPage() {
       ) : (
         <p>We do not currently use any analytics tools that set cookies or track you. If we add privacy-friendly, cookie-free analytics, we will update this page.</p>
       )}
-      <p>Event pages count views and registration clicks on our own servers. These counts are anonymous totals and do not use cookies.</p>
+      <p>Event pages count views and registration clicks on our own servers, once per person, using a one-way hash of your IP address and browser instead of a cookie. See our Privacy Policy for details.</p>
 
       <H2 id="third">Other websites</H2>
       <p>

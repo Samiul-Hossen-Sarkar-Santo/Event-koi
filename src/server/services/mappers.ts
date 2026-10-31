@@ -42,7 +42,6 @@ export function toEventCard(e: EventWithOrganizer): EventCardDTO {
     organizer: toOrganizerSummary(e.organizer),
     stats: {
       views: e.stats?.views ?? 0,
-      registrationClicks: e.stats?.registrationClicks ?? 0,
       favorites: e.stats?.favorites ?? 0,
     },
     removalRequest: e.removalRequest?.at ? { kind: e.removalRequest.kind ?? "delete", reason: e.removalRequest.reason ?? "", at: e.removalRequest.at } : null,

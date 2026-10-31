@@ -72,9 +72,12 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/admi
                         @{e.organizer.username}
                       </Link>
                     ) : (
-                      "deleted user"
+                      t("deleted user")
                     )}{" "}
-                    {t("· added")}{" "}{formatShortDate(e.createdAt, lang)}
+                    {t("· added")}{" "}{formatShortDate(e.createdAt, lang)} ·{" "}
+                    <Link href={`/admin/events/${e.id}/history`} className="font-medium text-brand-700 hover:underline">
+                      {t("Edit history")}
+                    </Link>
                   </p>
                 </div>
                 <EventModerationForms id={e.id} status={e.status} />

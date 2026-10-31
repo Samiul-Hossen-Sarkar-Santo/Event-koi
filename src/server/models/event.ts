@@ -109,6 +109,7 @@ eventSchema.index({ slug: 1 }, { unique: true });
 eventSchema.index({ status: 1, startAt: 1 });
 eventSchema.index({ status: 1, category: 1, startAt: 1 });
 eventSchema.index({ status: 1, registrationDeadline: 1 });
+eventSchema.index({ status: 1, "stats.views": -1 });
 eventSchema.index({ organizer: 1, createdAt: -1 });
 eventSchema.index({ "removalRequest.at": 1 }, { sparse: true });
 eventSchema.index(

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { CalendarDays, MapPin, Wifi, Clock } from "lucide-react";
+import { CalendarDays, Clock, Eye, MapPin, Wifi } from "lucide-react";
 import type { CategoryDTO, EventCardDTO } from "@/lib/types";
-import { dateBadge, formatEventWhen, formatShortDate } from "@/lib/datetime";
+import { dateBadge, formatCompact, formatEventWhen, formatNumber, formatShortDate } from "@/lib/datetime";
 import { imageUrl } from "@/lib/utils";
 import { EVENT_MODE_LABELS, EVENT_STATUS_LABELS } from "@/lib/constants";
 import { makeT } from "@/i18n/translate";
@@ -78,10 +78,19 @@ export function EventCard({ event, category, now, lang = "en" }: { event: EventC
             </p>
           )}
         </div>
-        <p className="mt-3 truncate border-t border-line pt-3 text-xs text-slate-500">
-          {t("by")} <span className="font-medium text-slate-700">{event.organizer.organization || event.organizer.name}</span>
-          {event.fee && <span> &middot; {event.fee}</span>}
-        </p>
+        <div className="mt-3 flex items-center gap-3 border-t border-line pt-3 text-xs text-slate-500">
+          <p className="min-w-0 flex-1 truncate">
+            {t("by")} <span className="font-medium text-slate-700">{event.organizer.organization || event.organizer.name}</span>
+            {event.fee && <span> &middot; {event.fee}</span>}
+          </p>
+          {event.stats.views > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-1" title={t("Counted once per person")}>
+              <Eye className="size-3.5" aria-hidden />
+              <span className="sr-only">{t(event.stats.views === 1 ? "{count} view" : "{count} views", { count: formatNumber(event.stats.views, lang) })}</span>
+              <span aria-hidden>{formatCompact(event.stats.views, lang)}</span>
+            </span>
+          )}
+        </div>
       </div>
     </article>
   );

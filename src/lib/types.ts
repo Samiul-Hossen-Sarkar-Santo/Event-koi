@@ -62,12 +62,24 @@ export type EventCardDTO = {
   coverUrl: string | null;
   status: EventStatus;
   organizer: OrganizerSummary;
-  stats: { views: number; registrationClicks: number; favorites: number };
+  /** Public counters. Registration clicks are private to the organizer (see OrganizerEventDTO). */
+  stats: { views: number; favorites: number };
   /** What the organizer asked an admin to do with this event, if anything. */
   removalRequest: { kind: RemovalKind; reason: string; at: Date } | null;
   /** First time the event was published. Organizers can unpublish on their own within 24 hours of it. */
   publishedAt: Date | null;
   createdAt: Date;
+};
+
+/** An event as its organizer sees it, with private counters. */
+export type OrganizerEventDTO = EventCardDTO & { registrationClicks: number };
+
+/** One saved edit of an event, for moderators. */
+export type EventRevisionDTO = {
+  id: string;
+  at: Date;
+  editor: { id: string; name: string; username: string } | null;
+  changes: { field: string; before: string; after: string }[];
 };
 
 export type EventDetailDTO = EventCardDTO & {

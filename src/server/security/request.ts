@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 
 /**
@@ -25,4 +26,20 @@ export async function getUserAgent(): Promise<string> {
 export async function getRequestMeta() {
   const [ip, userAgent] = await Promise.all([getClientIp(), getUserAgent()]);
   return { ip, userAgent };
+}
+
+const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|skype|curl|wget|python|axios|node-fetch|headless|lighthouse/i;
+
+/**
+ * A stable, anonymous key for "this person" used to count each visitor once.
+ * Signed-in people are keyed by account; others by a one-way hash of IP and browser
+ * (the raw IP is never stored). Returns null for bots and link-preview crawlers.
+ */
+export async function getVisitorKey(userId?: string | null): Promise<string | null> {
+  const ua = await getUserAgent();
+  if (!ua || BOT_UA.test(ua)) return null;
+  if (userId) return `u:${userId}`;
+  const ip = await getClientIp();
+  const salt = process.env.MONGODB_URI ?? "event-koi";
+  return `a:${createHash("sha256").update(`${salt}|${ip}|${ua}`).digest("base64url").slice(0, 32)}`;
 }

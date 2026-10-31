@@ -344,3 +344,60 @@ const rateLimitSchema = new Schema<IRateLimit>({
 });
 rateLimitSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export const RateLimit = getModel<IRateLimit>("RateLimit", rateLimitSchema);
+
+/* ------------------------------ Event history ------------------------------ */
+
+/**
+ * One saved edit of an event: which fields changed, from what, to what.
+ * Kept for 12 months, even after the event is deleted, so moderators can see what a
+ * listing said before it was changed (for example a swapped payment number).
+ */
+export interface IEventRevision {
+  _id: Types.ObjectId;
+  event: Types.ObjectId;
+  organizer: Types.ObjectId;
+  editor: Types.ObjectId | null;
+  eventTitle: string;
+  changes: { field: string; before: string; after: string }[];
+  createdAt: Date;
+}
+
+const revisionSchema = new Schema<IEventRevision>(
+  {
+    event: { type: Schema.Types.ObjectId, required: true },
+    organizer: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    editor: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    eventTitle: { type: String, required: true },
+    changes: { type: [{ field: String, before: String, after: String, _id: false }], default: [] },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+);
+revisionSchema.index({ event: 1, createdAt: -1 });
+revisionSchema.index({ createdAt: 1 }, { expireAfterSeconds: 365 * DAY, name: "revision_ttl" });
+export const EventRevision = getModel<IEventRevision>("EventRevision", revisionSchema);
+
+/* ------------------------------ Event counters ------------------------------ */
+
+/**
+ * Remembers that one person (an account, or an anonymous hash of IP + browser) opened
+ * an event or clicked its register button, so each person is counted once.
+ * Entries expire after 90 days; a person who comes back later counts again.
+ */
+export interface IEventVisit {
+  event: Types.ObjectId;
+  kind: "view" | "register";
+  visitor: string;
+  createdAt: Date;
+}
+
+const visitSchema = new Schema<IEventVisit>(
+  {
+    event: { type: Schema.Types.ObjectId, required: true },
+    kind: { type: String, enum: ["view", "register"], required: true },
+    visitor: { type: String, required: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+);
+visitSchema.index({ event: 1, kind: 1, visitor: 1 }, { unique: true });
+visitSchema.index({ createdAt: 1 }, { expireAfterSeconds: 90 * DAY, name: "visit_ttl" });
+export const EventVisit = getModel<IEventVisit>("EventVisit", visitSchema);

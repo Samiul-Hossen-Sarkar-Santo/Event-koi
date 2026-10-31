@@ -3,7 +3,7 @@ import { Types, type QueryFilter } from "mongoose";
 import { connectDB } from "../db";
 import { Event, type IEvent } from "../models/event";
 import { User, type IUser } from "../models/user";
-import { Appeal, AuditLog, Category, Notification, Question, Report, Session, Warning, type IReport } from "../models/misc";
+import { Appeal, AuditLog, Category, EventRevision, Notification, Question, Report, Session, Warning, type IReport } from "../models/misc";
 import { AppError } from "../errors";
 import { sendMail } from "../email/mailer";
 import { emails } from "../email/templates";
@@ -13,7 +13,7 @@ import { purgeAccount } from "./account";
 import { ORGANIZER_FIELDS, paginate, toEventCard, type EventWithOrganizer } from "./mappers";
 import { LIMITS, type AccountStatus, type Role } from "@/lib/constants";
 import { escapeRegex } from "@/lib/utils";
-import type { AdminUserDTO, AppealDTO, AuditDTO, EventCardDTO, Paginated, ReportDTO, SessionUser } from "@/lib/types";
+import type { AdminUserDTO, AppealDTO, AuditDTO, EventCardDTO, EventRevisionDTO, Paginated, ReportDTO, SessionUser } from "@/lib/types";
 
 const oid = (id: string) => new Types.ObjectId(id);
 const PAGE = LIMITS.adminPageSize;
@@ -95,6 +95,32 @@ export async function adminDeleteEvent(admin: SessionUser, eventId: string, reas
   await purgeEvent(event._id, event.coverImage?.publicId);
   await notify(event.organizer, { kind: "moderation", title: `Your event "${event.title}" was removed`, body: reason || "It was removed by a moderator for breaking our Community Guidelines." });
   await audit({ actorId: admin.id, action: "event.delete", summary: `Deleted "${event.title}"${reason ? `: ${reason}` : ""}`, targetType: "Event", targetId: eventId, ip });
+}
+
+/* ------------------------------- Edit history ------------------------------- */
+
+/** Every saved edit of an event, newest first. Works even after the event was deleted. */
+export async function adminListEventRevisions(eventId: string): Promise<{ title: string; slug: string | null; revisions: EventRevisionDTO[] }> {
+  assertId(eventId, "Event");
+  await connectDB();
+  const [event, docs] = await Promise.all([
+    Event.findById(eventId).select("title slug").lean(),
+    EventRevision.find({ event: oid(eventId) }).sort({ createdAt: -1 }).limit(200).populate("editor", "name username").lean(),
+  ]);
+  if (!event && !docs.length) throw new AppError("Event not found.", "NOT_FOUND");
+  return {
+    title: event?.title ?? docs[0].eventTitle,
+    slug: event?.slug ?? null,
+    revisions: docs.map((r) => {
+      const editor = r.editor as unknown as { _id: Types.ObjectId; name: string; username: string } | null;
+      return {
+        id: String(r._id),
+        at: r.createdAt,
+        editor: editor ? { id: String(editor._id), name: editor.name, username: editor.username } : null,
+        changes: r.changes.map((c) => ({ field: c.field, before: c.before ?? "", after: c.after ?? "" })),
+      };
+    }),
+  };
 }
 
 /* ----------------------------- Removal requests ----------------------------- */

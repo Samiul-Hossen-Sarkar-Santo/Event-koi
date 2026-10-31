@@ -82,8 +82,12 @@ export default function PrivacyPage() {
           Short-lived security counters keyed to your IP address or account, used to stop spam and password-guessing. These expire automatically, usually within an hour and never later than
           24 hours.
         </li>
-        <li>Anonymous counts of event page views, saves and registration-button clicks, which organizers see only as totals.</li>
-        <li>Moderation records, such as warnings, suspensions and an audit log of administrator actions.</li>
+        <li>
+          Counts of event page views, saves and registration-button clicks. To count each person once, we store a one-way hash of your IP address and browser (or your account
+          ID if you are signed in) next to the event for 90 days. The hash cannot be turned back into your IP address. The public sees only the view total; organizers see only
+          totals for their own events.
+        </li>
+        <li>Moderation records, such as warnings, suspensions, an audit log of administrator actions, and a history of changes made to each event.</li>
       </ul>
       <p>
         We do not collect sensitive personal data such as religion, health information, biometric data, political opinions or precise location, and we ask you not to include it in
@@ -243,6 +247,14 @@ export default function PrivacyPage() {
           <tr>
             <td>Administrator audit log</td>
             <td>12 months</td>
+          </tr>
+          <tr>
+            <td>Event edit history</td>
+            <td>12 months, even if the event is deleted (to investigate fraud)</td>
+          </tr>
+          <tr>
+            <td>Records used to count each person once per event</td>
+            <td>90 days</td>
           </tr>
           <tr>
             <td>Contact form messages</td>

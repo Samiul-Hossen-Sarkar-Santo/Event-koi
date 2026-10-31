@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { Types, type QueryFilter, type SortOrder } from "mongoose";
 import { connectDB } from "../db";
 import { Event, type IEvent } from "../models/event";
-import { Favorite, Question, SponsorInquiry } from "../models/misc";
+import { EventRevision, EventVisit, Favorite, Question, SponsorInquiry } from "../models/misc";
 import { User } from "../models/user";
 import { AppError } from "../errors";
 import { deleteImage, uploadImage } from "../storage";
@@ -12,7 +12,7 @@ import { ORGANIZER_FIELDS, paginate, toEventCard, toEventDetail, type EventWithO
 import { LIMITS, type RemovalKind } from "@/lib/constants";
 import { canUnpublishFreely } from "@/lib/event-rules";
 import { slugify } from "@/lib/utils";
-import type { EventCardDTO, EventDetailDTO, Paginated, SessionUser } from "@/lib/types";
+import type { EventCardDTO, EventDetailDTO, OrganizerEventDTO, Paginated, SessionUser } from "@/lib/types";
 import type { BrowseInput, EventInput } from "../validation";
 
 const DAY = 86400_000;
@@ -54,6 +54,9 @@ export async function browseEvents(input: BrowseInput): Promise<Paginated<EventC
       break;
     case "popular":
       sort = { "stats.favorites": -1, "stats.views": -1, startAt: 1 };
+      break;
+    case "most_viewed":
+      sort = { "stats.views": -1, startAt: 1 };
       break;
     case "relevance":
       sort = { score: { $meta: "textScore" }, startAt: 1 };
@@ -227,11 +230,20 @@ export async function updateEvent(user: SessionUser, id: string, input: EventInp
     throw new AppError("This event has been live for more than 24 hours, so it can only be unpublished by an admin. Use “Unpublish or delete this event” at the bottom of this page.", "FORBIDDEN");
   }
 
+  const previousCover = event.coverImage?.url ?? null;
+  const previousStatus = event.status;
   if (event.category !== input.category && !(await isSelectableCategory(input.category))) {
     throw new AppError("Choose a category from the list.", "BAD_REQUEST", { category: "Invalid category" });
   }
 
-  Object.assign(event, toDoc(input));
+  const next = toDoc(input);
+  const changes: { field: string; before: string; after: string }[] = [];
+  for (const [field, value] of Object.entries(next)) {
+    const before = historyValue((event as unknown as Record<string, unknown>)[field]);
+    const after = historyValue(value);
+    if (before !== after) changes.push({ field, before, after });
+  }
+  Object.assign(event, next);
 
   if (cover) {
     const uploaded = await uploadImage(cover, "events", LIMITS.coverMaxBytes);
@@ -248,8 +260,27 @@ export async function updateEvent(user: SessionUser, id: string, input: EventInp
     event.status = input.publish === "publish" ? "published" : "draft";
     if (event.status === "published" && !event.publishedAt) event.publishedAt = new Date();
   }
+  if (cover) changes.push({ field: "coverImage", before: previousCover ?? "", after: event.coverImage?.url ?? "" });
+  else if (input.removeCover && previousCover) changes.push({ field: "coverImage", before: previousCover, after: "" });
+  if (previousStatus !== event.status) changes.push({ field: "status", before: previousStatus, after: event.status });
   await event.save();
+  if (changes.length) {
+    await EventRevision.create({ event: event._id, organizer: event.organizer, editor: new Types.ObjectId(user.id), eventTitle: event.title, changes });
+  }
   return { id: String(event._id), slug: event.slug, status: event.status };
+}
+
+/** Plain-text form of a field value for the edit history. */
+function historyValue(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === "object") {
+    const plain = JSON.parse(JSON.stringify(v), (_k, val) => (_k === "_id" ? undefined : val));
+    if (Array.isArray(plain) && plain.length === 0) return "";
+    if (!Array.isArray(plain) && Object.values(plain as Record<string, unknown>).every((x) => !x)) return "";
+    return JSON.stringify(plain);
+  }
+  return String(v);
 }
 
 /**
@@ -291,14 +322,22 @@ export async function purgeEvent(eventId: Types.ObjectId, coverPublicId?: string
   if (coverPublicId) await deleteImage(coverPublicId);
 }
 
-export async function listOrganizerEvents(organizerId: string) {
+export async function listOrganizerEvents(organizerId: string): Promise<OrganizerEventDTO[]> {
   await connectDB();
   const docs = await Event.find({ organizer: new Types.ObjectId(organizerId) })
     .sort({ startAt: -1 })
     .select("-description -rules -prizes -schedule -faqs -sponsors -speakers")
     .populate("organizer", ORGANIZER_FIELDS)
     .lean<EventWithOrganizer[]>();
-  return docs.map(toEventCard);
+  return docs.map((d) => ({ ...toEventCard(d), registrationClicks: d.stats?.registrationClicks ?? 0 }));
+}
+
+/** Private counters for the organizer's own event page. */
+export async function getOwnerStats(eventId: string, ownerId: string) {
+  if (!Types.ObjectId.isValid(eventId)) return null;
+  await connectDB();
+  const e = await Event.findOne({ _id: eventId, organizer: new Types.ObjectId(ownerId) }).select("stats").lean();
+  return e ? { views: e.stats?.views ?? 0, registrationClicks: e.stats?.registrationClicks ?? 0, favorites: e.stats?.favorites ?? 0 } : null;
 }
 
 export async function listPublicEventsByOrganizer(organizerId: string) {
@@ -312,20 +351,31 @@ export async function listPublicEventsByOrganizer(organizerId: string) {
   return docs.map(toEventCard);
 }
 
-export async function recordView(eventId: string) {
-  if (!Types.ObjectId.isValid(eventId)) return;
+/**
+ * Count a person once per event: opening the page ("view") or pressing Register ("register").
+ * Returns true if this was a new person. Duplicate visits are ignored by a unique index.
+ */
+export async function recordVisit(eventId: string, kind: "view" | "register", visitor: string | null): Promise<boolean> {
+  if (!visitor || !Types.ObjectId.isValid(eventId)) return false;
   await connectDB();
-  await Event.updateOne({ _id: eventId, status: "published" }, { $inc: { "stats.views": 1 } });
+  try {
+    await EventVisit.create({ event: new Types.ObjectId(eventId), kind, visitor });
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) return false;
+    throw err;
+  }
+  const field = kind === "view" ? "stats.views" : "stats.registrationClicks";
+  await Event.updateOne({ _id: eventId, status: "published" }, { $inc: { [field]: 1 } });
+  return true;
 }
 
 /** Returns the stored registration URL (never a user-supplied one), counting the click. */
-export async function registrationTarget(eventId: string, count: boolean): Promise<string | null> {
+export async function registrationTarget(eventId: string): Promise<{ url: string; organizerId: string } | null> {
   if (!Types.ObjectId.isValid(eventId)) return null;
   await connectDB();
-  const event = await Event.findOne({ _id: eventId, status: "published" }).select("registrationUrl").lean();
+  const event = await Event.findOne({ _id: eventId, status: "published" }).select("registrationUrl organizer").lean();
   if (!event?.registrationUrl) return null;
-  if (count) await Event.updateOne({ _id: eventId }, { $inc: { "stats.registrationClicks": 1 } });
-  return event.registrationUrl;
+  return { url: event.registrationUrl, organizerId: String(event.organizer) };
 }
 
 export async function organizerStats(organizerId: string) {

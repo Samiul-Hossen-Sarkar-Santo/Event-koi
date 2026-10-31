@@ -11,7 +11,7 @@ import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { requireOrganizer } from "@/server/auth/session";
 import { listOrganizerEvents } from "@/server/services/events";
 import { formatEventWhen } from "@/lib/datetime";
-import type { EventCardDTO } from "@/lib/types";
+import type { OrganizerEventDTO } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -37,7 +37,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/orga
   const sp = await searchParams;
   const events = await listOrganizerEvents(user.id);
   const now = new Date();
-  const groups: { title: string; items: EventCardDTO[] }[] = [
+  const groups: { title: string; items: OrganizerEventDTO[] }[] = [
     { title: msg("Upcoming"), items: events.filter((e) => e.status === "published" && (e.endAt ?? e.startAt) >= now).reverse() },
     { title: msg("Drafts"), items: events.filter((e) => e.status === "draft") },
     { title: msg("Suspended by moderators"), items: events.filter((e) => e.status === "suspended") },
@@ -80,9 +80,9 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/orga
                         )}
                         <p className="text-sm text-slate-600">{formatEventWhen(e.startAt, e.endAt, lang)}</p>
                         <p className="mt-1 flex flex-wrap gap-4 text-xs text-slate-500">
-                          <span className="inline-flex items-center gap-1"><Eye className="size-3.5" aria-hidden /> {e.stats.views} {t("views")}</span>
-                          <span className="inline-flex items-center gap-1"><MousePointerClick className="size-3.5" aria-hidden /> {e.stats.registrationClicks} {t("clicks")}</span>
-                          <span className="inline-flex items-center gap-1"><Heart className="size-3.5" aria-hidden /> {e.stats.favorites} {t("saves")}</span>
+                          <span className="inline-flex items-center gap-1"><Eye className="size-3.5" aria-hidden /> {t(e.stats.views === 1 ? "{count} view" : "{count} views", { count: formatNumber(e.stats.views, lang) })}</span>
+                          <span className="inline-flex items-center gap-1"><MousePointerClick className="size-3.5" aria-hidden /> {t(e.registrationClicks === 1 ? "{count} register click" : "{count} register clicks", { count: formatNumber(e.registrationClicks, lang) })}</span>
+                          <span className="inline-flex items-center gap-1"><Heart className="size-3.5" aria-hidden /> {t(e.stats.favorites === 1 ? "{count} save" : "{count} saves", { count: formatNumber(e.stats.favorites, lang) })}</span>
                         </p>
                       </div>
                       <Link href={`/organizer/events/${e.id}/edit`} className={buttonClass("outline", "sm")}>

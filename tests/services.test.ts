@@ -2,10 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clearDb, startDb, stopDb } from "./setup-db";
 import { registerUser, authenticate, requestPasswordReset } from "@/server/services/auth";
 import { ensureDefaultCategories } from "@/server/services/categories";
-import { browseEvents, cancelEventRemovalRequest, createEvent, getEventBySlug, getEventForEdit, requestEventRemoval, updateEvent } from "@/server/services/events";
+import { browseEvents, cancelEventRemovalRequest, createEvent, getEventBySlug, getEventForEdit, getOwnerStats, recordVisit, requestEventRemoval, updateEvent } from "@/server/services/events";
 import { askQuestion, toggleFavorite, listPublicQuestions, answerQuestion } from "@/server/services/engagement";
 import { deleteAccount } from "@/server/services/account";
-import { adminDeleteEvent, adminListAccountDeletionRequests, adminListRemovalRequests, decideAccountDeletion, decideRemovalRequest, setUserStatus } from "@/server/services/admin";
+import { adminDeleteEvent, adminListAccountDeletionRequests, adminListEventRevisions, adminListRemovalRequests, decideAccountDeletion, decideRemovalRequest, setUserStatus } from "@/server/services/admin";
 import { hitRateLimit } from "@/server/security/rate-limit";
 import { toSessionUser } from "@/server/auth/session";
 import { eventSchema } from "@/server/validation";
@@ -189,6 +189,39 @@ describe("events", () => {
     expect(await Event.findOne({ slug }).lean()).not.toBeNull();
     await setUserStatus(admin, org.id, "active", "", 0, "127.0.0.1");
     expect(await getEventBySlug(slug, null)).not.toBeNull();
+  });
+
+  it("keeps an edit history that survives deletion", async () => {
+    const org = await makeUser("organizer", "Org");
+    const { id } = await createEvent(org, eventInput({ fee: "Free" }), null);
+    await updateEvent(org, id, eventInput({ fee: "Free" }), null); // no change: no revision
+    await updateEvent(org, id, eventInput({ fee: "BDT 500 to bKash 01700000000", venue: "Hall B" }), null);
+    const { revisions } = await adminListEventRevisions(id);
+    expect(revisions).toHaveLength(1);
+    expect(revisions[0].changes).toEqual([
+      { field: "venue", before: "Hall A", after: "Hall B" },
+      { field: "fee", before: "Free", after: "BDT 500 to bKash 01700000000" },
+    ]);
+    expect(revisions[0].editor?.id).toBe(org.id);
+    await Event.deleteOne({ _id: id });
+    const after = await adminListEventRevisions(id);
+    expect(after.slug).toBeNull();
+    expect(after.revisions).toHaveLength(1);
+  });
+
+  it("counts each person once for views and register clicks", async () => {
+    const org = await makeUser("organizer", "Org");
+    const { id, slug } = await createEvent(org, eventInput(), null);
+    expect(await recordVisit(id, "view", "a:one")).toBe(true);
+    expect(await recordVisit(id, "view", "a:one")).toBe(false);
+    expect(await recordVisit(id, "view", "u:two")).toBe(true);
+    expect(await recordVisit(id, "view", null)).toBe(false); // bots
+    await recordVisit(id, "register", "a:one");
+    await recordVisit(id, "register", "a:one");
+    expect((await getEventBySlug(slug, null))?.event.stats).toEqual({ views: 2, favorites: 0 });
+    expect(await getOwnerStats(id, org.id)).toEqual({ views: 2, registrationClicks: 1, favorites: 0 });
+    const other = await makeUser("organizer", "Other");
+    expect(await getOwnerStats(id, other.id)).toBeNull();
   });
 
   it("lets an admin delete any event directly and notifies the organizer", async () => {

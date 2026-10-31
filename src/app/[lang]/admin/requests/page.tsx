@@ -62,6 +62,11 @@ async function Content() {
                       </>
                     )}
                   </p>
+                  <p className="mt-1 text-sm">
+                    <Link href={`/admin/events/${e.id}/history`} className="font-medium text-brand-700 hover:underline">
+                      {t("Edit history")}
+                    </Link>
+                  </p>
                   <p className="mt-3 text-sm font-medium text-slate-700">{t("Reason given:")}</p>
                   <p className="mt-1 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{e.removalRequest?.reason || t("No reason given.")}</p>
                   <div className="mt-4">

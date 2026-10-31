@@ -45,8 +45,9 @@ export function FavoriteButton({ eventId, initial, signedIn, returnTo }: { event
 export function ShareButtons({ url, title }: { url: string; title: string }) {
   const [copied, setCopied] = useState(false);
   const { t } = useT();
-  const text = encodeURIComponent(`${title} ${url}`);
-  const enc = encodeURIComponent(url);
+  // Tag shared links so organizers can see which app the visitors came from.
+  const tagged = (source: string) => `${url}${url.includes("?") ? "&" : "?"}utm_source=${source}`;
+  const text = encodeURIComponent(`${title} ${tagged("whatsapp")}`);
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
@@ -73,13 +74,13 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
       <button type="button" onClick={nativeShare} className={link}>
         <Share2 className="mr-1.5 size-4" aria-hidden /> {t("Share")}
       </button>
-      <a className={link} href={`https://www.facebook.com/sharer/sharer.php?u=${enc}`} target="_blank" rel="noopener noreferrer">
+      <a className={link} href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(tagged("facebook"))}`} target="_blank" rel="noopener noreferrer">
         Facebook
       </a>
       <a className={link} href={`https://wa.me/?text=${text}`} target="_blank" rel="noopener noreferrer">
         WhatsApp
       </a>
-      <a className={link} href={`https://www.linkedin.com/sharing/share-offsite/?url=${enc}`} target="_blank" rel="noopener noreferrer">
+      <a className={link} href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(tagged("linkedin"))}`} target="_blank" rel="noopener noreferrer">
         LinkedIn
       </a>
       <button type="button" onClick={copy} className={link} aria-live="polite">

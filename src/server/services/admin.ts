@@ -45,13 +45,17 @@ export async function adminOverview() {
 
 /* --------------------------------- Events --------------------------------- */
 
-export async function adminListEvents(opts: { q?: string; status?: string; page?: number }): Promise<Paginated<EventCardDTO>> {
+export async function adminListEvents(opts: { q?: string; status?: string; page?: number; reported?: boolean }): Promise<Paginated<EventCardDTO & { openReports: number; totalReports: number }>> {
   await connectDB();
   const page = opts.page ?? 1;
   // Only well-formed events (older app versions stored events without a slug or start time).
   const filter: QueryFilter<IEvent> = { slug: { $type: "string" }, startAt: { $type: "date" } };
   if (opts.status && ["draft", "published", "suspended"].includes(opts.status)) filter.status = opts.status as never;
   if (opts.q) filter.title = { $regex: escapeRegex(opts.q), $options: "i" };
+  if (opts.reported) {
+    const ids = await Report.distinct("targetId", { targetType: "event", status: "open" });
+    filter._id = { $in: ids };
+  }
   const [docs, total] = await Promise.all([
     Event.find(filter)
       .sort({ createdAt: -1 })
@@ -62,7 +66,13 @@ export async function adminListEvents(opts: { q?: string; status?: string; page?
       .lean<EventWithOrganizer[]>(),
     Event.countDocuments(filter),
   ]);
-  return paginate(docs.map(toEventCard), total, page, PAGE);
+  const counts = await Report.aggregate<{ _id: Types.ObjectId; open: number; total: number }>([
+    { $match: { targetType: "event", targetId: { $in: docs.map((d) => d._id) } } },
+    { $group: { _id: "$targetId", total: { $sum: 1 }, open: { $sum: { $cond: [{ $eq: ["$status", "open"] }, 1, 0] } } } },
+  ]);
+  const byId = new Map(counts.map((c) => [String(c._id), c]));
+  const items = docs.map((d) => ({ ...toEventCard(d), openReports: byId.get(String(d._id))?.open ?? 0, totalReports: byId.get(String(d._id))?.total ?? 0 }));
+  return paginate(items, total, page, PAGE);
 }
 
 export async function setEventSuspended(admin: SessionUser, eventId: string, suspend: boolean, reason: string, ip: string) {
@@ -121,6 +131,29 @@ export async function adminListEventRevisions(eventId: string): Promise<{ title:
       };
     }),
   };
+}
+
+/** Latest edits across all events, newest first, for the admin "Edits" feed. */
+export async function adminListRecentRevisions(page = 1): Promise<Paginated<EventRevisionDTO & { event: { id: string; title: string; slug: string | null } }>> {
+  await connectDB();
+  const [docs, total] = await Promise.all([
+    EventRevision.find({}).sort({ createdAt: -1 }).skip((page - 1) * PAGE).limit(PAGE).populate("editor", "name username").lean(),
+    EventRevision.estimatedDocumentCount(),
+  ]);
+  const live = await Event.find({ _id: { $in: docs.map((d) => d.event) } }).select("slug title").lean();
+  const byId = new Map(live.map((e) => [String(e._id), e]));
+  const items = docs.map((r) => {
+    const editor = r.editor as unknown as { _id: Types.ObjectId; name: string; username: string } | null;
+    const ev = byId.get(String(r.event));
+    return {
+      id: String(r._id),
+      at: r.createdAt,
+      editor: editor ? { id: String(editor._id), name: editor.name, username: editor.username } : null,
+      changes: r.changes.map((c) => ({ field: c.field, before: c.before ?? "", after: c.after ?? "" })),
+      event: { id: String(r.event), title: ev?.title ?? r.eventTitle, slug: ev?.slug ?? null },
+    };
+  });
+  return paginate(items, total, page, PAGE);
 }
 
 /* ----------------------------- Removal requests ----------------------------- */
@@ -337,9 +370,10 @@ export async function warnUser(admin: SessionUser, userId: string, reason: strin
 
 /* -------------------------------- Reports -------------------------------- */
 
-export async function adminListReports(status: "open" | "resolved" | "dismissed", page = 1): Promise<Paginated<ReportDTO>> {
+export async function adminListReports(status: "open" | "resolved" | "dismissed", page = 1, targetId?: string): Promise<Paginated<ReportDTO>> {
   await connectDB();
   const filter: QueryFilter<IReport> = { status };
+  if (targetId && Types.ObjectId.isValid(targetId)) filter.targetId = oid(targetId);
   const [docs, total] = await Promise.all([
     Report.find(filter).sort({ createdAt: status === "open" ? 1 : -1 }).skip((page - 1) * PAGE).limit(PAGE).populate("reporter", "name username").lean(),
     Report.countDocuments(filter),

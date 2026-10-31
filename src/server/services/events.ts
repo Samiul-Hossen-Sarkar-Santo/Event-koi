@@ -3,13 +3,14 @@ import { randomBytes } from "node:crypto";
 import { Types, type QueryFilter, type SortOrder } from "mongoose";
 import { connectDB } from "../db";
 import { Event, type IEvent } from "../models/event";
-import { EventRevision, EventVisit, Favorite, Question, SponsorInquiry } from "../models/misc";
+import { EventDailyStat, EventRevision, EventVisit, Favorite, Notification, Question, SponsorInquiry } from "../models/misc";
 import { User } from "../models/user";
 import { AppError } from "../errors";
 import { deleteImage, uploadImage } from "../storage";
 import { isSelectableCategory } from "./categories";
 import { ORGANIZER_FIELDS, paginate, toEventCard, toEventDetail, type EventWithOrganizer } from "./mappers";
-import { LIMITS, type RemovalKind } from "@/lib/constants";
+import { EVENT_FIELD_LABELS, LIMITS, TRAFFIC_SOURCES, TREND_EPOCH_MS, TREND_TAU_MS, type RemovalKind, type TrafficSource } from "@/lib/constants";
+import { dhakaDay } from "@/lib/datetime";
 import { canUnpublishFreely } from "@/lib/event-rules";
 import { slugify } from "@/lib/utils";
 import type { EventCardDTO, EventDetailDTO, OrganizerEventDTO, Paginated, SessionUser } from "@/lib/types";
@@ -58,6 +59,9 @@ export async function browseEvents(input: BrowseInput): Promise<Paginated<EventC
     case "most_viewed":
       sort = { "stats.views": -1, startAt: 1 };
       break;
+    case "trending":
+      sort = { "stats.trend": -1, "stats.views": -1, startAt: 1 };
+      break;
     case "relevance":
       sort = { score: { $meta: "textScore" }, startAt: 1 };
       break;
@@ -83,7 +87,7 @@ export async function browseEvents(input: BrowseInput): Promise<Paginated<EventC
   return paginate(docs.map(toEventCard), total, page, pageSize);
 }
 
-export async function listUpcoming(opts: { limit: number; sort?: "soonest" | "deadline" | "popular"; excludeId?: string; category?: string }) {
+export async function listUpcoming(opts: { limit: number; sort?: "soonest" | "deadline" | "popular" | "trending"; excludeId?: string; category?: string }) {
   await connectDB();
   const now = new Date();
   const and: QueryFilter<IEvent>[] = [{ status: "published" }, notFinished(now)];
@@ -95,6 +99,9 @@ export async function listUpcoming(opts: { limit: number; sort?: "soonest" | "de
     sort = { registrationDeadline: 1 };
   } else if (opts.sort === "popular") {
     sort = { "stats.favorites": -1, "stats.views": -1, startAt: 1 };
+  } else if (opts.sort === "trending") {
+    and.push({ "stats.trend": { $gt: 0 } });
+    sort = { "stats.trend": -1, startAt: 1 };
   }
   const docs = await Event.find({ $and: and })
     .sort(sort)
@@ -266,8 +273,34 @@ export async function updateEvent(user: SessionUser, id: string, input: EventInp
   await event.save();
   if (changes.length) {
     await EventRevision.create({ event: event._id, organizer: event.organizer, editor: new Types.ObjectId(user.id), eventTitle: event.title, changes });
+    await notifyAdminsOfEdit(String(event._id), event.title, user, changes.map((c) => c.field));
   }
   return { id: String(event._id), slug: event.slug, status: event.status };
+}
+
+const EDIT_PREFIX = "Changed: ";
+
+/**
+ * Tell every admin (except the editor) that an event was edited, with a link to its full
+ * history. Repeated edits within two hours update the same unread notification instead of
+ * piling up new ones.
+ */
+async function notifyAdminsOfEdit(eventId: string, title: string, editor: SessionUser, fields: string[]) {
+  const admins = await User.find({ role: "admin", status: "active", _id: { $ne: new Types.ObjectId(editor.id) } }).select("_id").lean();
+  if (!admins.length) return;
+  const link = `/admin/events/${eventId}/history`;
+  const label = (f: string) => EVENT_FIELD_LABELS[f] ?? f;
+  const shortTitle = title.length > 90 ? `${title.slice(0, 89)}…` : title;
+  const since = new Date(Date.now() - 2 * 3600_000);
+  await Promise.all(
+    admins.map(async (a) => {
+      const open = await Notification.findOne({ user: a._id, link, readAt: null, createdAt: { $gte: since } }).select("body").lean();
+      const previous = open?.body.startsWith(EDIT_PREFIX) ? open.body.slice(EDIT_PREFIX.length).split(", ") : [];
+      const body = `${EDIT_PREFIX}${[...new Set([...previous, ...fields.map(label)])].join(", ")}`.slice(0, 2000);
+      if (open) await Notification.updateOne({ _id: open._id }, { $set: { body } });
+      else await Notification.create({ user: a._id, kind: "moderation", title: `"${shortTitle}" was edited by @${editor.username}`, body, link });
+    }),
+  );
 }
 
 /** Plain-text form of a field value for the edit history. */
@@ -317,6 +350,8 @@ export async function purgeEvent(eventId: Types.ObjectId, coverPublicId?: string
     Question.deleteMany({ event: eventId }),
     SponsorInquiry.deleteMany({ event: eventId }),
     Favorite.deleteMany({ event: eventId }),
+    EventVisit.deleteMany({ event: eventId }),
+    EventDailyStat.deleteMany({ event: eventId }),
     Event.deleteOne({ _id: eventId }),
   ]);
   if (coverPublicId) await deleteImage(coverPublicId);
@@ -354,22 +389,54 @@ export async function listPublicEventsByOrganizer(organizerId: string) {
 /**
  * Count a person once per event: opening the page ("view") or pressing Register ("register").
  * Returns true if this was a new person. Duplicate visits are ignored by a unique index.
+ * New views also feed the trending score, the traffic-source totals and the daily chart.
  */
-export async function recordVisit(eventId: string, kind: "view" | "register", visitor: string | null): Promise<boolean> {
+export async function recordVisit(eventId: string, kind: "view" | "register", visitor: string | null, source: TrafficSource = "direct", now: Date = new Date()): Promise<boolean> {
   if (!visitor || !Types.ObjectId.isValid(eventId)) return false;
   await connectDB();
+  const event = new Types.ObjectId(eventId);
   try {
-    await EventVisit.create({ event: new Types.ObjectId(eventId), kind, visitor });
+    await EventVisit.create({ event, kind, visitor });
   } catch (err) {
     if ((err as { code?: number }).code === 11000) return false;
     throw err;
   }
-  const field = kind === "view" ? "stats.views" : "stats.registrationClicks";
-  await Event.updateOne({ _id: eventId, status: "published" }, { $inc: { [field]: 1 } });
+  const inc: Record<string, number> =
+    kind === "view"
+      ? { "stats.views": 1, "stats.trend": Math.exp((now.getTime() - TREND_EPOCH_MS) / TREND_TAU_MS), [`stats.sources.${source}`]: 1 }
+      : { "stats.registrationClicks": 1 };
+  const res = await Event.updateOne({ _id: event, status: "published" }, { $inc: inc });
+  if (res.modifiedCount) {
+    const day = dhakaDay(now);
+    await EventDailyStat.updateOne(
+      { event, day },
+      { $inc: kind === "view" ? { views: 1 } : { registerClicks: 1 }, $setOnInsert: { date: new Date(`${day}T00:00:00+06:00`) } },
+      { upsert: true },
+    );
+  }
   return true;
 }
 
-/** Returns the stored registration URL (never a user-supplied one), counting the click. */
+/** Organizer-only analytics for one event: daily views and clicks for the last `days` days, and traffic sources. */
+export async function getEventAnalytics(eventId: string, ownerId: string, days = 30, now: Date = new Date()) {
+  if (!Types.ObjectId.isValid(eventId)) return null;
+  await connectDB();
+  const e = await Event.findOne({ _id: eventId, organizer: new Types.ObjectId(ownerId) }).select("title slug stats status publishedAt").lean();
+  if (!e) return null;
+  const keys = Array.from({ length: days }, (_, i) => dhakaDay(new Date(now.getTime() - (days - 1 - i) * 86400_000)));
+  const rows = await EventDailyStat.find({ event: e._id, day: { $gte: keys[0] } }).lean();
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  return {
+    id: String(e._id),
+    title: e.title,
+    slug: e.slug,
+    status: e.status,
+    totals: { views: e.stats?.views ?? 0, registrationClicks: e.stats?.registrationClicks ?? 0, favorites: e.stats?.favorites ?? 0 },
+    daily: keys.map((day) => ({ day, views: byDay.get(day)?.views ?? 0, registerClicks: byDay.get(day)?.registerClicks ?? 0 })),
+    sources: TRAFFIC_SOURCES.map((s) => ({ source: s, views: e.stats?.sources?.[s] ?? 0 })).sort((a, b) => b.views - a.views),
+  };
+}
+
 export async function registrationTarget(eventId: string): Promise<{ url: string; organizerId: string } | null> {
   if (!Types.ObjectId.isValid(eventId)) return null;
   await connectDB();

@@ -57,6 +57,10 @@ export default async function HomePage() {
       </Container>
 
       <Suspense fallback={null}>
+        <Trending />
+      </Suspense>
+
+      <Suspense fallback={null}>
         <ClosingSoon />
       </Suspense>
 
@@ -173,6 +177,19 @@ async function ClosingSoon() {
   return (
     <Container className="pb-14">
       <SectionTitle title="Registration closing soon" href="/events?sort=deadline" linkLabel="See all deadlines" />
+      <EventGrid events={events} categories={map} now={new Date()} />
+    </Container>
+  );
+}
+
+async function Trending() {
+  await connection();
+  const [events, cats] = await Promise.all([listUpcoming({ limit: 3, sort: "trending" }), listActiveCategories()]);
+  if (!events.length) return null;
+  const map = new Map(cats.map((c) => [c.slug, c]));
+  return (
+    <Container className="pb-14">
+      <SectionTitle title="Trending this week" href="/events?sort=trending" linkLabel="See what's trending" />
       <EventGrid events={events} categories={map} now={new Date()} />
     </Container>
   );

@@ -2,16 +2,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clearDb, startDb, stopDb } from "./setup-db";
 import { registerUser, authenticate, requestPasswordReset } from "@/server/services/auth";
 import { ensureDefaultCategories } from "@/server/services/categories";
-import { browseEvents, cancelEventRemovalRequest, createEvent, getEventBySlug, getEventForEdit, getOwnerStats, recordVisit, requestEventRemoval, updateEvent } from "@/server/services/events";
+import { browseEvents, cancelEventRemovalRequest, createEvent, getEventAnalytics, getEventBySlug, getEventForEdit, getOwnerStats, listUpcoming, recordVisit, requestEventRemoval, updateEvent } from "@/server/services/events";
 import { askQuestion, toggleFavorite, listPublicQuestions, answerQuestion } from "@/server/services/engagement";
 import { deleteAccount } from "@/server/services/account";
-import { adminDeleteEvent, adminListAccountDeletionRequests, adminListEventRevisions, adminListRemovalRequests, decideAccountDeletion, decideRemovalRequest, setUserStatus } from "@/server/services/admin";
+import { adminDeleteEvent, adminListAccountDeletionRequests, adminListEventRevisions, adminListEvents, adminListRemovalRequests, decideAccountDeletion, decideRemovalRequest, setUserStatus } from "@/server/services/admin";
 import { hitRateLimit } from "@/server/security/rate-limit";
 import { toSessionUser } from "@/server/auth/session";
 import { eventSchema } from "@/server/validation";
 import { User } from "@/server/models/user";
 import { Event } from "@/server/models/event";
-import { Notification, Question } from "@/server/models/misc";
+import { Notification, Question, Report } from "@/server/models/misc";
 import type { SessionUser } from "@/lib/types";
 
 beforeAll(startDb);
@@ -222,6 +222,54 @@ describe("events", () => {
     expect(await getOwnerStats(id, org.id)).toEqual({ views: 2, registrationClicks: 1, favorites: 0 });
     const other = await makeUser("organizer", "Other");
     expect(await getOwnerStats(id, other.id)).toBeNull();
+  });
+
+  it("notifies every admin about organizer edits, merging quick repeat edits", async () => {
+    const org = await makeUser("organizer", "Org");
+    const a1 = await makeUser("organizer", "AdminOne");
+    const a2 = await makeUser("organizer", "AdminTwo");
+    await User.updateMany({ _id: { $in: [a1.id, a2.id] } }, { role: "admin" });
+    const { id } = await createEvent(org, eventInput(), null);
+    await updateEvent(org, id, eventInput({ fee: "BDT 100" }), null);
+    await updateEvent(org, id, eventInput({ fee: "BDT 200", venue: "Hall C" }), null);
+    for (const a of [a1, a2]) {
+      const notes = await Notification.find({ user: a.id }).lean();
+      expect(notes).toHaveLength(1);
+      expect(notes[0].link).toBe(`/admin/events/${id}/history`);
+      expect(notes[0].body).toBe("Changed: Fee, Venue");
+    }
+    expect(await Notification.countDocuments({ user: org.id })).toBe(0);
+  });
+
+  it("tracks sources, daily totals and trending", async () => {
+    const org = await makeUser("organizer", "Org");
+    const a = await createEvent(org, eventInput({ title: "Older buzz" }), null);
+    const b = await createEvent(org, eventInput({ title: "Fresh buzz" }), null);
+    const week = 7 * 86400_000;
+    const now = Date.now();
+    for (let i = 0; i < 3; i++) await recordVisit(a.id, "view", `a:old${i}`, "facebook", new Date(now - 2 * week));
+    for (let i = 0; i < 2; i++) await recordVisit(b.id, "view", `a:new${i}`, i ? "whatsapp" : "direct", new Date(now));
+    await recordVisit(b.id, "register", "a:new0", "direct", new Date(now));
+    // Trending favours recent views over older ones.
+    expect((await listUpcoming({ limit: 5, sort: "trending" })).map((e) => e.title)).toEqual(["Fresh buzz", "Older buzz"]);
+    const stats = await getEventAnalytics(b.id, org.id, 30, new Date(now));
+    expect(stats?.daily.at(-1)).toMatchObject({ views: 2, registerClicks: 1 });
+    expect(stats?.sources.filter((s) => s.views)).toEqual([
+      { source: "whatsapp", views: 1 },
+      { source: "direct", views: 1 },
+    ]);
+    const other = await makeUser("organizer", "Other");
+    expect(await getEventAnalytics(b.id, other.id)).toBeNull();
+  });
+
+  it("shows report counts on the admin event list", async () => {
+    const org = await makeUser("organizer", "Org");
+    const { id } = await createEvent(org, eventInput(), null);
+    await Report.create({ targetType: "event", targetId: id, targetLabel: "x", reporter: null, reason: "spam", status: "open" });
+    await Report.create({ targetType: "event", targetId: id, targetLabel: "x", reporter: null, reason: "spam", status: "dismissed" });
+    const all = await adminListEvents({});
+    expect(all.items[0]).toMatchObject({ openReports: 1, totalReports: 2 });
+    expect((await adminListEvents({ reported: true })).items).toHaveLength(1);
   });
 
   it("lets an admin delete any event directly and notifies the organizer", async () => {

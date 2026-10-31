@@ -84,8 +84,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           Counts of event page views, saves and registration-button clicks. To count each person once, we store a one-way hash of your IP address and browser (or your account
-          ID if you are signed in) next to the event for 90 days. The hash cannot be turned back into your IP address. The public sees only the view total; organizers see only
-          totals for their own events.
+          ID if you are signed in) next to the event for 90 days. The hash cannot be turned back into your IP address. We also note which kind of site sent you (for example Facebook
+          or Google, never the full address) and keep daily totals. The public sees the view and save totals; organizers see totals for their own events only.
         </li>
         <li>Moderation records, such as warnings, suspensions, an audit log of administrator actions, and a history of changes made to each event.</li>
       </ul>
@@ -255,6 +255,10 @@ export default function PrivacyPage() {
           <tr>
             <td>Records used to count each person once per event</td>
             <td>90 days</td>
+          </tr>
+          <tr>
+            <td>Daily view and click totals per event (no personal data)</td>
+            <td>About 13 months</td>
           </tr>
           <tr>
             <td>Contact form messages</td>

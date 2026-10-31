@@ -12,7 +12,7 @@ import {
   Globe,
   Mail,
   MapPin,
-  Pencil, Shield, Eye, History, Lock,
+  Pencil, Shield, Eye, Heart, History, Lock, BarChart3,
   Phone,
   Ticket,
   Trophy,
@@ -29,7 +29,7 @@ import { getCurrentUser } from "@/server/auth/session";
 import { getEventBySlug, getOwnerStats, getPublishedEventMeta, listUpcoming, recordVisit } from "@/server/services/events";
 import { getCategoryMap } from "@/server/services/categories";
 import { isFavorite, listPublicQuestions } from "@/server/services/engagement";
-import { getVisitorKey } from "@/server/security/request";
+import { getTrafficSource, getVisitorKey } from "@/server/security/request";
 import { publicSettings } from "@/server/env";
 import { formatCompact, formatDateTime, formatEventWhen, formatNumber, relativeTime } from "@/lib/datetime";
 import { SPONSOR_TIER_LABELS, EVENT_MODE_LABELS } from "@/lib/constants";
@@ -106,8 +106,8 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
   const returnTo = `/events/${event.slug}`;
 
   if (event.status === "published" && !isOwner) {
-    const visitor = await getVisitorKey(viewer?.id);
-    after(() => recordVisit(event.id, "view", visitor).catch(() => false));
+    const [visitor, source] = await Promise.all([getVisitorKey(viewer?.id), getTrafficSource(sp.utm_source)]);
+    after(() => recordVisit(event.id, "view", visitor, source).catch(() => false));
   }
   const ownerStats = isOwner ? await getOwnerStats(event.id, viewer!.id) : null;
 
@@ -374,6 +374,12 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
                       <CalendarPlus className="size-4" aria-hidden /> {t("Add to calendar")}</a>
                   )}
                 </div>
+                {event.stats.favorites > 0 && (
+                  <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
+                    <Heart className="size-3.5 fill-brand-600 text-brand-600" aria-hidden />
+                    {t(event.stats.favorites === 1 ? "{count} person saved this" : "{count} people saved this", { count: formatNumber(event.stats.favorites, lang) })}
+                  </p>
+                )}
                 {isOwner && (
                   <ButtonLink href={`/organizer/events/${event.id}/edit`} variant="dark" className="w-full">
                     <Pencil className="size-4" aria-hidden /> {t("Edit event")}</ButtonLink>
@@ -444,6 +450,9 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
                       </div>
                     ))}
                   </dl>
+                  <Link href={`/organizer/events/${event.id}/stats`} className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline">
+                    <BarChart3 className="size-3.5" aria-hidden /> {t("Daily views and traffic sources")}
+                  </Link>
                   {ownerStats.views > 0 && (
                     <p className="mt-2 text-center text-xs text-slate-500">
                       {t("{ctr}% of viewers clicked Register", { ctr: formatNumber(Math.round((ownerStats.registrationClicks / ownerStats.views) * 1000) / 10, lang) })}

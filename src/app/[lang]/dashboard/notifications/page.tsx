@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getT } from "@/i18n/server";
+import { notificationBody } from "@/lib/notification-text";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -57,7 +58,7 @@ async function Content() {
                 <span className={`mt-1.5 size-2 shrink-0 rounded-full ${n.readAt ? "bg-slate-200" : "bg-brand-600"}`} aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-ink">{n.link ? <Link href={n.link} className="hover:underline">{t(n.title)}</Link> : t(n.title)}</p>
-                  <p className="mt-0.5 whitespace-pre-line text-sm text-slate-600">{t(n.body)}</p>
+                  <p className="mt-0.5 whitespace-pre-line text-sm text-slate-600">{notificationBody(t, n.body)}</p>
                   <p className="mt-1 text-xs text-slate-400" title={formatDateTime(n.createdAt, lang)}>
                     {relativeTime(n.createdAt, now, lang)}
                   </p>

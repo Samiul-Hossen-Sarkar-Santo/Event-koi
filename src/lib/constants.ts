@@ -108,12 +108,13 @@ export const WHEN_LABELS: Record<WhenFilter, string> = {
   past: msg("Past events"),
 };
 
-export const SORTS = ["soonest", "newest", "deadline", "popular", "most_viewed"] as const;
+export const SORTS = ["soonest", "trending", "newest", "deadline", "popular", "most_viewed"] as const;
 export type SortOption = (typeof SORTS)[number];
 export const SORT_LABELS: Record<SortOption, string> = {
   soonest: msg("Happening soonest"),
   newest: msg("Recently added"),
   deadline: msg("Registration closing soon"),
+  trending: msg("Trending this week"),
   popular: msg("Most popular"),
   most_viewed: msg("Most viewed"),
 };
@@ -121,8 +122,56 @@ export const SORT_LABELS: Record<SortOption, string> = {
 /** Organizers may unpublish an event on their own only this long after it was first published. */
 export const UNPUBLISH_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+/** Where an event's visitors came from (organizers see totals per source). */
+export const TRAFFIC_SOURCES = ["facebook", "whatsapp", "google", "linkedin", "eventkoi", "other", "direct"] as const;
+export type TrafficSource = (typeof TRAFFIC_SOURCES)[number];
+export const TRAFFIC_SOURCE_LABELS: Record<TrafficSource, string> = {
+  facebook: msg("Facebook and Messenger"),
+  whatsapp: msg("WhatsApp"),
+  google: msg("Google and other search"),
+  linkedin: msg("LinkedIn"),
+  eventkoi: msg("Browsing Event Koi"),
+  other: msg("Other websites"),
+  direct: msg("Direct, apps or unknown"),
+};
+
+/**
+ * "Trending" uses an exponentially decaying view score: each view adds
+ * e^((time - TREND_EPOCH) / TREND_TAU). Sorting by the stored sum ranks events by
+ * recent activity, with a view from a week ago worth about a third of one today.
+ */
+export const TREND_EPOCH_MS = Date.UTC(2026, 0, 1);
+export const TREND_TAU_MS = 7 * 24 * 60 * 60 * 1000;
+
 export const REMOVAL_KINDS = ["unpublish", "delete"] as const;
 export type RemovalKind = (typeof REMOVAL_KINDS)[number];
+
+/** Names of event form fields, used in the edit history and admin notifications. */
+export const EVENT_FIELD_LABELS: Record<string, string> = {
+  title: msg("Event title"),
+  summary: msg("Short summary"),
+  description: msg("Full description"),
+  category: msg("Category"),
+  startAt: msg("Starts"),
+  endAt: msg("Ends"),
+  registrationDeadline: msg("Registration deadline"),
+  mode: msg("Format"),
+  venue: msg("Venue"),
+  city: msg("City"),
+  eligibility: msg("Eligibility"),
+  teamSize: msg("Team size"),
+  fee: msg("Fee"),
+  prizes: msg("Prizes"),
+  rules: msg("Rules"),
+  schedule: msg("Schedule"),
+  registrationUrl: msg("Registration link"),
+  contact: msg("Public contact details"),
+  speakers: msg("Speakers and judges"),
+  sponsors: msg("Sponsors and partners"),
+  faqs: msg("FAQs"),
+  coverImage: msg("Cover image"),
+  status: msg("Status"),
+};
 
 export const LIMITS = {
   eventsPerPage: 12,

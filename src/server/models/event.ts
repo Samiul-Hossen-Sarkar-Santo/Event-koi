@@ -1,5 +1,5 @@
 import { Schema, model, models, type Model, type Types } from "mongoose";
-import { EVENT_MODES, EVENT_STATUSES, REMOVAL_KINDS, SPONSOR_TIERS, type EventMode, type EventStatus, type RemovalKind, type SponsorTier } from "@/lib/constants";
+import { EVENT_MODES, EVENT_STATUSES, REMOVAL_KINDS, SPONSOR_TIERS, type EventMode, type EventStatus, type RemovalKind, type SponsorTier, type TrafficSource } from "@/lib/constants";
 
 export interface IEvent {
   _id: Types.ObjectId;
@@ -32,7 +32,7 @@ export interface IEvent {
   moderation?: { reason?: string; at?: Date; by?: Types.ObjectId; fromBan?: boolean } | null;
   /** Set when the organizer asks an admin to unpublish or delete the event. */
   removalRequest?: { kind: RemovalKind; reason: string; at: Date } | null;
-  stats: { views: number; registrationClicks: number; favorites: number };
+  stats: { views: number; registrationClicks: number; favorites: number; trend: number; sources: Partial<Record<TrafficSource, number>> };
   publishedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -99,6 +99,8 @@ const eventSchema = new Schema<IEvent>(
       views: { type: Number, default: 0 },
       registrationClicks: { type: Number, default: 0 },
       favorites: { type: Number, default: 0 },
+      trend: { type: Number, default: 0 },
+      sources: { type: Object, default: {} },
     },
     publishedAt: { type: Date, default: null },
   },
@@ -110,6 +112,7 @@ eventSchema.index({ status: 1, startAt: 1 });
 eventSchema.index({ status: 1, category: 1, startAt: 1 });
 eventSchema.index({ status: 1, registrationDeadline: 1 });
 eventSchema.index({ status: 1, "stats.views": -1 });
+eventSchema.index({ status: 1, "stats.trend": -1 });
 eventSchema.index({ organizer: 1, createdAt: -1 });
 eventSchema.index({ "removalRequest.at": 1 }, { sparse: true });
 eventSchema.index(

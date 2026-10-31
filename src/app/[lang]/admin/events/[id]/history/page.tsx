@@ -5,44 +5,19 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { History } from "lucide-react";
 import { getT } from "@/i18n/server";
-import { msg, type TFunction } from "@/i18n/translate";
+import type { TFunction } from "@/i18n/translate";
 import { Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/misc";
 import { requireAdmin } from "@/server/auth/session";
 import { adminListEventRevisions } from "@/server/services/admin";
 import { AppError } from "@/server/errors";
 import { formatDateTime, type DateLang } from "@/lib/datetime";
-import { EVENT_MODE_LABELS, EVENT_STATUS_LABELS, type EventMode, type EventStatus } from "@/lib/constants";
+import { EVENT_FIELD_LABELS, EVENT_MODE_LABELS, EVENT_STATUS_LABELS, type EventMode, type EventStatus } from "@/lib/constants";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
   return { title: t("Edit history") };
 }
 
-const FIELD_LABELS: Record<string, string> = {
-  title: msg("Event title"),
-  summary: msg("Short summary"),
-  description: msg("Full description"),
-  category: msg("Category"),
-  startAt: msg("Starts"),
-  endAt: msg("Ends"),
-  registrationDeadline: msg("Registration deadline"),
-  mode: msg("Format"),
-  venue: msg("Venue"),
-  city: msg("City"),
-  eligibility: msg("Eligibility"),
-  teamSize: msg("Team size"),
-  fee: msg("Fee"),
-  prizes: msg("Prizes"),
-  rules: msg("Rules"),
-  schedule: msg("Schedule"),
-  registrationUrl: msg("Registration link"),
-  contact: msg("Public contact details"),
-  speakers: msg("Speakers and judges"),
-  sponsors: msg("Sponsors and partners"),
-  faqs: msg("FAQs"),
-  coverImage: msg("Cover image"),
-  status: msg("Status"),
-};
 
 /** Turn a stored value into something readable for moderators. */
 function show(field: string, value: string, t: TFunction, lang: DateLang): string {
@@ -129,7 +104,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                 <div className="mt-3 space-y-3">
                   {r.changes.map((c, i) => (
                     <div key={i}>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t(FIELD_LABELS[c.field] ?? c.field)}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t(EVENT_FIELD_LABELS[c.field] ?? c.field)}</p>
                       <div className="mt-1 grid gap-2 sm:grid-cols-2">
                         <div className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-900">
                           <span className="sr-only">{t("Before")}: </span>

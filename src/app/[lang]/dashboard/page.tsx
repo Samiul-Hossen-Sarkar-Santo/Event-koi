@@ -11,6 +11,7 @@ import { listNotifications } from "@/server/services/account";
 import { listActiveCategories } from "@/server/services/categories";
 import { relativeTime } from "@/lib/datetime";
 import { getT } from "@/i18n/server";
+import { notificationBody } from "@/lib/notification-text";
 
 export default function DashboardPage({ searchParams }: PageProps<"/[lang]/dashboard">) {
   return (
@@ -73,7 +74,7 @@ async function Overview({ searchParams }: { searchParams: PageProps<"/[lang]/das
                   <span className={`mt-1.5 size-2 shrink-0 rounded-full ${n.readAt ? "bg-transparent" : "bg-brand-600"}`} aria-hidden />
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink">{n.link ? <Link href={n.link} className="hover:underline">{t(n.title)}</Link> : t(n.title)}</p>
-                    <p className="line-clamp-2 text-sm text-slate-600">{t(n.body)}</p>
+                    <p className="line-clamp-2 text-sm text-slate-600">{notificationBody(t, n.body)}</p>
                     <p className="mt-0.5 text-xs text-slate-400">{relativeTime(n.createdAt, now, lang)}</p>
                   </div>
                 </li>

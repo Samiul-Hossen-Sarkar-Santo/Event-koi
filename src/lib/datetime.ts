@@ -164,3 +164,8 @@ export function formatCompact(n: number, lang: DateLang = "en"): string {
   if (n < 1000) return formatNumber(n, lang);
   return new Intl.NumberFormat(lang === "bn" ? "bn-BD" : "en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 }
+
+/** Calendar day in Bangladesh (UTC+6, no daylight saving) as YYYY-MM-DD. */
+export function dhakaDay(d: Date): string {
+  return new Date(d.getTime() + 6 * 3600_000).toISOString().slice(0, 10);
+}

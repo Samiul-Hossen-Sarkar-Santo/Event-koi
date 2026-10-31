@@ -5,7 +5,7 @@ import { msg } from "@/i18n/translate";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { CalendarPlus, Eye, Heart, MousePointerClick, Pencil } from "lucide-react";
+import { BarChart3, CalendarPlus, Eye, Heart, MousePointerClick, Pencil } from "lucide-react";
 import { Alert, Badge, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/misc";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { requireOrganizer } from "@/server/auth/session";
@@ -85,8 +85,13 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/orga
                           <span className="inline-flex items-center gap-1"><Heart className="size-3.5" aria-hidden /> {t(e.stats.favorites === 1 ? "{count} save" : "{count} saves", { count: formatNumber(e.stats.favorites, lang) })}</span>
                         </p>
                       </div>
-                      <Link href={`/organizer/events/${e.id}/edit`} className={buttonClass("outline", "sm")}>
+                      <div className="flex gap-2">
+                        <Link href={`/organizer/events/${e.id}/stats`} className={buttonClass("ghost", "sm")}>
+                          <BarChart3 className="size-3.5" aria-hidden /> {t("Stats")}
+                        </Link>
+                        <Link href={`/organizer/events/${e.id}/edit`} className={buttonClass("outline", "sm")}>
                         <Pencil className="size-3.5" aria-hidden /> {t("Edit")}</Link>
+                      </div>
                     </li>
                   ))}
                 </ul>

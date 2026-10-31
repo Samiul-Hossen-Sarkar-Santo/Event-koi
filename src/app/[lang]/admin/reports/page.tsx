@@ -39,16 +39,25 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/admi
   const sp = await searchParams;
   const tab = TABS.find((k) => k === sp.tab) ?? "open";
   const page = Math.max(1, Number(sp.page) || 1);
-  const result = await adminListReports(tab, page);
+  const target = typeof sp.target === "string" && /^[a-f0-9]{24}$/.test(sp.target) ? sp.target : undefined;
+  const result = await adminListReports(tab, page, target);
   return (
     <>
       <nav className="mb-5 flex gap-1 border-b border-line" aria-label={t("Report status")}>
         {TABS.map((k) => (
-          <Link key={k} href={k === "open" ? "/admin/reports" : `/admin/reports?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={cn("-mb-px border-b-2 px-4 py-2 text-sm font-medium", tab === k ? "border-brand-700 text-brand-800" : "border-transparent text-slate-600 hover:text-ink")}>
+          <Link key={k} href={`/admin/reports${k === "open" ? "" : `?tab=${k}`}${target ? `${k === "open" ? "?" : "&"}target=${target}` : ""}`} aria-current={tab === k ? "page" : undefined} className={cn("-mb-px border-b-2 px-4 py-2 text-sm font-medium", tab === k ? "border-brand-700 text-brand-800" : "border-transparent text-slate-600 hover:text-ink")}>
             {t(REPORT_STATUS_LABELS[k])}
           </Link>
         ))}
       </nav>
+      {target && (
+        <p className="mb-4 text-sm text-slate-600">
+          {t("Showing reports about one item.")}{" "}
+          <Link href={`/admin/reports${tab === "open" ? "" : `?tab=${tab}`}`} className="font-medium text-brand-700 hover:underline">
+            {t("Show all reports")}
+          </Link>
+        </p>
+      )}
       {result.items.length === 0 ? (
         <EmptyState icon={<Flag className="size-8" />} title={tab === "open" ? "No open reports" : "Nothing here"} />
       ) : (
@@ -80,7 +89,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/admi
           ))}
         </ul>
       )}
-      <Pagination page={result.page} totalPages={result.totalPages} basePath="/admin/reports" params={{ tab: tab === "open" ? undefined : tab }} />
+      <Pagination page={result.page} totalPages={result.totalPages} basePath="/admin/reports" params={{ tab: tab === "open" ? undefined : tab, target }} />
     </>
   );
 }

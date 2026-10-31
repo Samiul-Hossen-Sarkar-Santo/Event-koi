@@ -401,3 +401,26 @@ const visitSchema = new Schema<IEventVisit>(
 visitSchema.index({ event: 1, kind: 1, visitor: 1 }, { unique: true });
 visitSchema.index({ createdAt: 1 }, { expireAfterSeconds: 90 * DAY, name: "visit_ttl" });
 export const EventVisit = getModel<IEventVisit>("EventVisit", visitSchema);
+
+/**
+ * Per-day totals for an event (Bangladesh calendar days), for the organizer's chart.
+ * Only counts, no personal data. Kept for 13 months.
+ */
+export interface IEventDailyStat {
+  event: Types.ObjectId;
+  day: string; // YYYY-MM-DD in Asia/Dhaka
+  date: Date; // midnight of that day, used for expiry
+  views: number;
+  registerClicks: number;
+}
+
+const dailySchema = new Schema<IEventDailyStat>({
+  event: { type: Schema.Types.ObjectId, required: true },
+  day: { type: String, required: true },
+  date: { type: Date, required: true },
+  views: { type: Number, default: 0 },
+  registerClicks: { type: Number, default: 0 },
+});
+dailySchema.index({ event: 1, day: 1 }, { unique: true });
+dailySchema.index({ date: 1 }, { expireAfterSeconds: 400 * DAY, name: "daily_ttl" });
+export const EventDailyStat = getModel<IEventDailyStat>("EventDailyStat", dailySchema);

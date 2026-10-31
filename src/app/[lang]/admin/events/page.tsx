@@ -9,7 +9,8 @@ import { Pagination } from "@/components/ui/pagination";
 import { EventModerationForms } from "@/components/forms/admin-forms";
 import { requireAdmin } from "@/server/auth/session";
 import { adminListEvents } from "@/server/services/admin";
-import { formatShortDate } from "@/lib/datetime";
+import { formatNumber, formatShortDate } from "@/lib/datetime";
+import { Flag } from "lucide-react";
 import { controlClass } from "@/components/ui/styles";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/admi
   const q = typeof sp.q === "string" ? sp.q.slice(0, 100) : "";
   const status = typeof sp.status === "string" ? sp.status : "";
   const page = Math.max(1, Math.min(500, Number(sp.page) || 1));
-  const result = await adminListEvents({ q, status, page });
+  const reported = sp.reported === "1";
+  const result = await adminListEvents({ q, status, page, reported });
   return (
     <>
       <Form action="/admin/events" className="mb-5 flex flex-wrap gap-2">
@@ -49,6 +51,10 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/admi
           <option value="draft">{t("Draft")}</option>
           <option value="suspended">{t("Suspended")}</option>
         </select>
+        <label className="flex items-center gap-2 rounded-lg border border-line px-3 text-sm text-slate-700">
+          <input type="checkbox" name="reported" value="1" defaultChecked={reported} className="size-4 accent-brand-700" />
+          {t("Has open reports")}
+        </label>
         <button className={buttonClass("outline")}>{t("Filter")}</button>
       </Form>
       {result.items.length === 0 ? (
@@ -65,6 +71,16 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/admi
                   <Badge tone={e.status === "published" ? "green" : e.status === "suspended" ? "red" : "amber"} className="ml-2 capitalize">
                     {e.status}
                   </Badge>
+                  {e.totalReports > 0 && (
+                    <Link href={`/admin/reports${e.openReports ? "" : "?tab=resolved"}${e.openReports ? "?" : "&"}target=${e.id}`} className="ml-2 align-middle">
+                      <Badge tone={e.openReports ? "red" : "slate"}>
+                        <Flag className="size-3" aria-hidden />
+                        {e.openReports
+                          ? t(e.openReports === 1 ? "{count} open report" : "{count} open reports", { count: formatNumber(e.openReports, lang) })
+                          : t(e.totalReports === 1 ? "{count} past report" : "{count} past reports", { count: formatNumber(e.totalReports, lang) })}
+                      </Badge>
+                    </Link>
+                  )}
                   <p className="text-sm text-slate-600">
                     {formatShortDate(e.startAt, lang)} {t("· by")}{" "}
                     {e.organizer.id ? (
@@ -86,7 +102,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/admi
           </ul>
         </Card>
       )}
-      <Pagination page={result.page} totalPages={result.totalPages} basePath="/admin/events" params={{ q, status }} />
+      <Pagination page={result.page} totalPages={result.totalPages} basePath="/admin/events" params={{ q, status, reported: reported ? "1" : undefined }} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { Schema, model, models, type Model, type Types } from "mongoose";
-import { EVENT_MODES, EVENT_STATUSES, SPONSOR_TIERS, type EventMode, type EventStatus, type SponsorTier } from "@/lib/constants";
+import { EVENT_MODES, EVENT_STATUSES, REMOVAL_KINDS, SPONSOR_TIERS, type EventMode, type EventStatus, type RemovalKind, type SponsorTier } from "@/lib/constants";
 
 export interface IEvent {
   _id: Types.ObjectId;
@@ -28,9 +28,10 @@ export interface IEvent {
   faqs: { question: string; answer: string }[];
   coverImage?: { url: string; publicId: string } | null;
   status: EventStatus;
-  moderation?: { reason?: string; at?: Date; by?: Types.ObjectId } | null;
-  /** Set when the organizer asks an admin to delete the event. */
-  deletionRequest?: { reason: string; at: Date } | null;
+  /** fromBan: suspended automatically because the organizer was banned (restored if the ban is lifted). */
+  moderation?: { reason?: string; at?: Date; by?: Types.ObjectId; fromBan?: boolean } | null;
+  /** Set when the organizer asks an admin to unpublish or delete the event. */
+  removalRequest?: { kind: RemovalKind; reason: string; at: Date } | null;
   stats: { views: number; registrationClicks: number; favorites: number };
   publishedAt?: Date | null;
   createdAt: Date;
@@ -85,12 +86,12 @@ const eventSchema = new Schema<IEvent>(
     coverImage: { type: { url: String, publicId: String }, default: null, _id: false },
     status: { type: String, enum: EVENT_STATUSES, default: "published" },
     moderation: {
-      type: { reason: String, at: Date, by: { type: Schema.Types.ObjectId, ref: "User" } },
+      type: { reason: String, at: Date, by: { type: Schema.Types.ObjectId, ref: "User" }, fromBan: Boolean },
       default: null,
       _id: false,
     },
-    deletionRequest: {
-      type: { reason: { type: String, maxlength: 1000 }, at: Date },
+    removalRequest: {
+      type: { kind: { type: String, enum: REMOVAL_KINDS, default: "delete" }, reason: { type: String, maxlength: 1000 }, at: Date },
       default: null,
       _id: false,
     },
@@ -109,7 +110,7 @@ eventSchema.index({ status: 1, startAt: 1 });
 eventSchema.index({ status: 1, category: 1, startAt: 1 });
 eventSchema.index({ status: 1, registrationDeadline: 1 });
 eventSchema.index({ organizer: 1, createdAt: -1 });
-eventSchema.index({ "deletionRequest.at": 1 }, { sparse: true });
+eventSchema.index({ "removalRequest.at": 1 }, { sparse: true });
 eventSchema.index(
   { title: "text", summary: "text", description: "text", venue: "text", city: "text" },
   { weights: { title: 10, summary: 5, venue: 2, city: 2, description: 1 }, name: "event_text" },

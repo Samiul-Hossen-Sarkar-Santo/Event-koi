@@ -97,9 +97,12 @@ Light, dark or system. The choice is stored in `localStorage` (`ek_theme`) and a
 
 `components/layout/auth-sync.tsx` broadcasts the signed-in user id over a `BroadcastChannel` and re-checks `/api/session` when a tab becomes visible, so every tab follows the latest sign-in or sign-out.
 
-## Who can change an event
+## Who can change an event (anti-scam rules)
 
-- Only the organizer who created an event can edit it (admins included: an admin can edit only events they organized themselves).
-- Organizers cannot delete events. They send a deletion request with a reason from the edit page; it appears in **Admin → Deletion requests**. Approving deletes the event; declining keeps it. The organizer gets a notification either way. Organizers can cancel a pending request, and can still unpublish (move to drafts) at any time.
+- Only the organizer who created an event can edit it (admins included: an admin can edit only events they organized themselves). Edits stay allowed at any time so details can be corrected.
+- Organizers can unpublish an event on their own only within 24 hours of first publishing it (`UNPUBLISH_WINDOW_MS`, checked on the server in `updateEvent`). After that they send a request.
+- Organizers can never delete an event on their own. They send a request with a reason.
+- Requests land in **Admin → Requests**. Approving unpublishes or deletes; declining keeps the event live. The organizer gets a notification either way and can cancel a pending request.
 - Admins can suspend, restore or delete any event directly from **Admin → Events**; the organizer is notified with the reason.
-- Deleting your own account still removes your events (part of the right to delete your data).
+- Account deletion: participants (no events) are deleted immediately. Anyone who has organized an event gets a pending request instead, reviewed in **Admin → Requests**. If it looks like a scam, decline and suspend or ban the account so the events stay as evidence.
+- Banning an organizer suspends all their live events at once (kept as evidence, hidden from the public). Lifting the ban restores exactly those events.

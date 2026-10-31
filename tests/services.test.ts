@@ -2,10 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clearDb, startDb, stopDb } from "./setup-db";
 import { registerUser, authenticate, requestPasswordReset } from "@/server/services/auth";
 import { ensureDefaultCategories } from "@/server/services/categories";
-import { browseEvents, cancelEventDeletionRequest, createEvent, getEventBySlug, getEventForEdit, requestEventDeletion, updateEvent } from "@/server/services/events";
+import { browseEvents, cancelEventRemovalRequest, createEvent, getEventBySlug, getEventForEdit, requestEventRemoval, updateEvent } from "@/server/services/events";
 import { askQuestion, toggleFavorite, listPublicQuestions, answerQuestion } from "@/server/services/engagement";
 import { deleteAccount } from "@/server/services/account";
-import { adminDeleteEvent, adminListDeletionRequests, decideDeletionRequest, setUserStatus } from "@/server/services/admin";
+import { adminDeleteEvent, adminListAccountDeletionRequests, adminListRemovalRequests, decideAccountDeletion, decideRemovalRequest, setUserStatus } from "@/server/services/admin";
 import { hitRateLimit } from "@/server/security/rate-limit";
 import { toSessionUser } from "@/server/auth/session";
 import { eventSchema } from "@/server/validation";
@@ -112,25 +112,83 @@ describe("events", () => {
     expect(seenByAdmin?.isAdmin).toBe(true);
 
     // Organizers ask; others cannot ask for them.
-    await expect(requestEventDeletion(admin, id, "Please delete this one")).rejects.toThrow(/your own events/);
-    await requestEventDeletion(org, id, "The event was cancelled by the venue.");
-    await expect(requestEventDeletion(org, id, "Again please, it was cancelled")).rejects.toThrow(/already asked/);
-    expect((await adminListDeletionRequests()).map((e) => e.id)).toEqual([id]);
+    await expect(requestEventRemoval(admin, id, "delete", "Please delete this one")).rejects.toThrow(/your own events/);
+    await requestEventRemoval(org, id, "delete", "The event was cancelled by the venue.");
+    await expect(requestEventRemoval(org, id, "delete", "Again please, it was cancelled")).rejects.toThrow(/already have a pending request/);
+    expect((await adminListRemovalRequests()).map((e: { id: string }) => e.id)).toEqual([id]);
 
     // Cancel, ask again, admin declines: event stays and the organizer is told.
-    await cancelEventDeletionRequest(org, id);
-    expect(await adminListDeletionRequests()).toHaveLength(0);
-    await requestEventDeletion(org, id, "The event was cancelled by the venue.");
-    await decideDeletionRequest(admin, id, false, "Unpublish it instead.", "127.0.0.1");
+    await cancelEventRemovalRequest(org, id);
+    expect(await adminListRemovalRequests()).toHaveLength(0);
+    await requestEventRemoval(org, id, "delete", "The event was cancelled by the venue.");
+    await decideRemovalRequest(admin, id, false, "Unpublish it instead.", "127.0.0.1");
     expect(await Event.findById(id).lean()).not.toBeNull();
-    expect((await Event.findById(id).lean())?.deletionRequest).toBeNull();
+    expect((await Event.findById(id).lean())?.removalRequest).toBeNull();
 
     // Ask again, admin approves: event is gone and the organizer is told.
-    await requestEventDeletion(org, id, "The event was cancelled by the venue.");
-    await decideDeletionRequest(admin, id, true, "", "127.0.0.1");
+    await requestEventRemoval(org, id, "delete", "The event was cancelled by the venue.");
+    await decideRemovalRequest(admin, id, true, "", "127.0.0.1");
     expect(await getEventBySlug(slug, null)).toBeNull();
     const notes = await Notification.find({ user: org.id }).sort({ createdAt: 1 }).lean();
     expect(notes.map((n) => n.title)).toEqual(['Your request to delete "Line Follower Challenge" was declined', 'Your event "Line Follower Challenge" was deleted']);
+  });
+
+  it("lets organizers unpublish only in the first 24 hours; after that an admin decides", async () => {
+    const org = await makeUser("organizer", "Org");
+    const boss = await makeUser("organizer", "Boss");
+    await User.updateOne({ _id: boss.id }, { role: "admin" });
+    const { id } = await createEvent(org, eventInput(), null);
+    // Within 24 hours: allowed, and publishing again is allowed too.
+    await updateEvent(org, id, eventInput({ publish: "draft" }), null);
+    expect((await Event.findById(id).lean())?.status).toBe("draft");
+    await updateEvent(org, id, eventInput({ publish: "publish" }), null);
+    // Pretend it went live two days ago.
+    await Event.updateOne({ _id: id }, { publishedAt: new Date(Date.now() - 2 * 86400_000) });
+    await expect(updateEvent(org, id, eventInput({ publish: "draft" }), null)).rejects.toThrow(/more than 24 hours/);
+    // Editing details is still fine.
+    await updateEvent(org, id, eventInput({ title: "Updated title", publish: "publish" }), null);
+    await requestEventRemoval(org, id, "unpublish", "We postponed it to next year.");
+    await decideRemovalRequest({ ...boss, role: "admin" }, id, true, "", "127.0.0.1");
+    const ev = await Event.findById(id).lean();
+    expect(ev?.status).toBe("draft");
+    expect(ev?.removalRequest).toBeNull();
+  });
+
+  it("sends organizers' account deletions to an admin, but deletes participants right away", async () => {
+    const student = await makeUser("user", "Student");
+    expect((await deleteAccount(student.id, "abc12345", {})).deleted).toBe(true);
+    expect(await User.findById(student.id)).toBeNull();
+
+    const org = await makeUser("organizer", "Org");
+    const boss = await makeUser("organizer", "Boss");
+    await User.updateOne({ _id: boss.id }, { role: "admin" });
+    const admin = { ...boss, role: "admin" as const };
+    const { slug } = await createEvent(org, eventInput(), null);
+    expect((await deleteAccount(org.id, "abc12345", {}, "Moving abroad")).deleted).toBe(false);
+    expect(await User.findById(org.id)).not.toBeNull();
+    expect(await getEventBySlug(slug, null)).not.toBeNull();
+    const queue = await adminListAccountDeletionRequests();
+    expect(queue.map((u) => [u.id, u.events, u.liveEvents, u.deletionReason])).toEqual([[org.id, 1, 1, "Moving abroad"]]);
+
+    await decideAccountDeletion(admin, org.id, false, "Please hand the event over first.", "127.0.0.1");
+    expect((await User.findById(org.id).lean())?.deletionRequest).toBeNull();
+    await deleteAccount(org.id, "abc12345", {}, "Moving abroad");
+    await decideAccountDeletion(admin, org.id, true, "", "127.0.0.1");
+    expect(await User.findById(org.id)).toBeNull();
+    expect(await getEventBySlug(slug, null)).toBeNull();
+  });
+
+  it("takes a banned organizer's events down and brings them back if the ban is lifted", async () => {
+    const org = await makeUser("organizer", "Org");
+    const boss = await makeUser("organizer", "Boss");
+    await User.updateOne({ _id: boss.id }, { role: "admin" });
+    const admin = { ...boss, role: "admin" as const };
+    const { slug } = await createEvent(org, eventInput(), null);
+    await setUserStatus(admin, org.id, "banned", "Scam", 0, "127.0.0.1");
+    expect(await getEventBySlug(slug, null)).toBeNull();
+    expect(await Event.findOne({ slug }).lean()).not.toBeNull();
+    await setUserStatus(admin, org.id, "active", "", 0, "127.0.0.1");
+    expect(await getEventBySlug(slug, null)).not.toBeNull();
   });
 
   it("lets an admin delete any event directly and notifies the organizer", async () => {
@@ -185,12 +243,11 @@ describe("engagement and privacy", () => {
     expect(after?.askerName).toBe("Former member");
   });
 
-  it("deletes an organizer's events with their account", async () => {
+  it("checks the password before deleting or requesting deletion", async () => {
     const org = await makeUser("organizer", "Org");
-    const { id } = await createEvent(org, eventInput(), null);
+    await createEvent(org, eventInput(), null);
     await expect(deleteAccount(org.id, "wrong-pass", {})).rejects.toThrow(/incorrect/i);
-    await deleteAccount(org.id, "abc12345", {});
-    expect(await Event.findById(id)).toBeNull();
+    expect((await User.findById(org.id).lean())?.deletionRequest ?? null).toBeNull();
   });
 });
 

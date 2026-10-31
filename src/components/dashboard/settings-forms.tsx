@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { useT } from "@/i18n/client";
+import { formatDateTime } from "@/lib/datetime";
 import {
   avatarAction,
   changePasswordAction,
+  cancelAccountDeletionAction,
   deleteAccountAction,
   emailPrefsAction,
   removeAvatarAction,
@@ -122,9 +124,22 @@ export function UpgradeForm({ verified }: { verified: boolean }) {
   );
 }
 
-export function DeleteAccountForm({ isAdmin }: { isAdmin: boolean }) {
-  const { t } = useT();
+export function DeleteAccountForm({ isAdmin, hasEvents, requestedAt }: { isAdmin: boolean; hasEvents: boolean; requestedAt: string | null }) {
+  const { t, lang } = useT();
   if (isAdmin) return <p className="text-sm text-slate-600">{t("Admin accounts cannot be deleted here. Ask another admin to change your role first.")}</p>;
+  if (requestedAt) {
+    return (
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <p className="font-semibold">{t("Account deletion requested")}</p>
+        <p className="mt-1">{t("You asked to delete your account on {date}. Because you have posted events, an admin reviews it first. Your account stays active until then.", { date: formatDateTime(requestedAt, lang) })}</p>
+        <ActionForm action={cancelAccountDeletionAction} className="mt-3">
+          <SubmitButton variant="outline" size="sm" pendingText="Cancelling…">
+            Cancel request
+          </SubmitButton>
+        </ActionForm>
+      </div>
+    );
+  }
   return (
     <details className="rounded-lg border border-red-200 bg-red-50/50 p-4">
       <summary className="cursor-pointer text-sm font-semibold text-red-700">{t("Delete my account")}</summary>
@@ -134,12 +149,18 @@ export function DeleteAccountForm({ isAdmin }: { isAdmin: boolean }) {
           <strong>{t("If you are an organizer, all your events are deleted too, along with their questions and sponsorship inquiries.")}</strong>{" "}
           {t("Questions you asked on other events stay with those organizers but are no longer linked to you. This cannot be undone.")}
         </p>
+        {hasEvents && (
+          <p className="rounded-md bg-amber-50 p-3 text-amber-900">
+            {t("Because you have posted events, an admin reviews your request first (usually within a few days). This protects people who registered for or paid for your events. Your account stays active until then.")}
+          </p>
+        )}
         <ActionForm action={deleteAccountAction} className="grid gap-3 sm:max-w-md">
           <PasswordField label="Your password" name="password" autoComplete="current-password" required />
           <TextField label='Type "DELETE" to confirm' name="confirm" required autoComplete="off" />
+          {hasEvents && <TextAreaField label="Why are you leaving?" name="reason" rows={2} optional maxLength={1000} />}
           <div>
-            <SubmitButton variant="danger" pendingText="Deleting…">
-              Permanently delete account
+            <SubmitButton variant="danger" pendingText={hasEvents ? "Sending…" : "Deleting…"}>
+              {hasEvents ? "Request account deletion" : "Permanently delete account"}
             </SubmitButton>
           </div>
         </ActionForm>

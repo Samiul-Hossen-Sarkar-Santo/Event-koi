@@ -9,6 +9,7 @@ import { sendMail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { audit, notify } from "./audit";
 import { purgeEvent } from "./events";
+import { purgeAccount } from "./account";
 import { ORGANIZER_FIELDS, paginate, toEventCard, type EventWithOrganizer } from "./mappers";
 import { LIMITS, type AccountStatus, type Role } from "@/lib/constants";
 import { escapeRegex } from "@/lib/utils";
@@ -26,7 +27,7 @@ export async function adminOverview() {
   await connectDB();
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * 86400_000);
-  const [users, organizers, newUsers, events, upcoming, suspended, openReports, pendingAppeals, pendingCategories, pendingDeletions, recentLogs] = await Promise.all([
+  const [users, organizers, newUsers, events, upcoming, suspended, openReports, pendingAppeals, pendingCategories, pendingRequests, recentLogs] = await Promise.all([
     User.countDocuments({}),
     User.countDocuments({ role: "organizer" }),
     User.countDocuments({ createdAt: { $gte: weekAgo } }),
@@ -36,10 +37,10 @@ export async function adminOverview() {
     Report.countDocuments({ status: "open" }),
     Appeal.countDocuments({ status: "pending" }),
     Category.countDocuments({ status: "pending" }),
-    Event.countDocuments({ "deletionRequest.at": { $type: "date" } }),
+    Event.countDocuments({ "removalRequest.at": { $type: "date" } }).then(async (n) => n + (await User.countDocuments({ "deletionRequest.at": { $type: "date" } }))),
     listAudit(1, 8).then((r) => r.items),
   ]);
-  return { users, organizers, newUsers, events, upcoming, suspended, openReports, pendingAppeals, pendingCategories, pendingDeletions, recentLogs };
+  return { users, organizers, newUsers, events, upcoming, suspended, openReports, pendingAppeals, pendingCategories, pendingRequests, recentLogs };
 }
 
 /* --------------------------------- Events --------------------------------- */
@@ -96,49 +97,91 @@ export async function adminDeleteEvent(admin: SessionUser, eventId: string, reas
   await audit({ actorId: admin.id, action: "event.delete", summary: `Deleted "${event.title}"${reason ? `: ${reason}` : ""}`, targetType: "Event", targetId: eventId, ip });
 }
 
-/* --------------------------- Deletion requests --------------------------- */
+/* ----------------------------- Removal requests ----------------------------- */
 
-/** Events whose organizers asked for them to be deleted, oldest request first. */
-export async function adminListDeletionRequests(): Promise<(EventCardDTO & { deletionReason: string })[]> {
+/** Events whose organizers asked for them to be unpublished or deleted, oldest first. */
+export async function adminListRemovalRequests(): Promise<EventCardDTO[]> {
   await connectDB();
-  const docs = await Event.find({ "deletionRequest.at": { $type: "date" } })
-    .sort({ "deletionRequest.at": 1 })
+  const docs = await Event.find({ "removalRequest.at": { $type: "date" } })
+    .sort({ "removalRequest.at": 1 })
     .limit(100)
     .select("-description -rules -prizes -schedule -faqs -sponsors -speakers")
     .populate("organizer", ORGANIZER_FIELDS)
     .lean<EventWithOrganizer[]>();
-  return docs.map((d) => ({ ...toEventCard(d), deletionReason: d.deletionRequest?.reason ?? "" }));
+  return docs.map(toEventCard);
 }
 
-export async function decideDeletionRequest(admin: SessionUser, eventId: string, approve: boolean, response: string, ip: string) {
+export async function decideRemovalRequest(admin: SessionUser, eventId: string, approve: boolean, response: string, ip: string) {
   assertId(eventId, "Event");
   await connectDB();
-  const event = await Event.findById(eventId).select("title slug organizer coverImage deletionRequest").lean();
-  if (!event || !event.deletionRequest?.at) throw new AppError("This deletion request was not found or was already handled.", "NOT_FOUND");
-  if (approve) {
+  const event = await Event.findById(eventId).select("title slug organizer coverImage status removalRequest").lean();
+  if (!event || !event.removalRequest?.at) throw new AppError("This request was not found or was already handled.", "NOT_FOUND");
+  const kind = event.removalRequest.kind ?? "delete";
+  if (approve && kind === "delete") {
     await purgeEvent(event._id, event.coverImage?.publicId);
+    await notify(event.organizer, { kind: "moderation", title: `Your event "${event.title}" was deleted`, body: response || "An admin approved your request to delete it." });
+  } else if (approve) {
+    await Event.updateOne({ _id: event._id }, { $set: { removalRequest: null, ...(event.status === "published" ? { status: "draft" } : {}) } });
     await notify(event.organizer, {
       kind: "moderation",
-      title: `Your event "${event.title}" was deleted`,
-      body: response || "An admin approved your request to delete it.",
+      title: `Your event "${event.title}" was unpublished`,
+      body: response || "An admin approved your request. The event is now a draft that only you can see.",
+      link: `/organizer/events/${event._id}/edit`,
     });
   } else {
-    await Event.updateOne({ _id: event._id }, { $set: { deletionRequest: null } });
+    await Event.updateOne({ _id: event._id }, { $set: { removalRequest: null } });
     await notify(event.organizer, {
       kind: "moderation",
-      title: `Your request to delete "${event.title}" was declined`,
-      body: response || "An admin reviewed your request and kept the event. You can still edit it or unpublish it.",
+      title: kind === "delete" ? `Your request to delete "${event.title}" was declined` : `Your request to unpublish "${event.title}" was declined`,
+      body: response || "An admin reviewed your request and kept the event live. You can still edit its details.",
       link: `/organizer/events/${event._id}/edit`,
     });
   }
   await audit({
     actorId: admin.id,
-    action: approve ? "event.delete_request_approved" : "event.delete_request_declined",
-    summary: `${approve ? "Approved" : "Declined"} deletion of "${event.title}"${response ? `: ${response}` : ""}`,
+    action: `event.${kind}_request_${approve ? "approved" : "declined"}`,
+    summary: `${approve ? "Approved" : "Declined"} ${kind === "delete" ? "deletion" : "unpublishing"} of "${event.title}"${response ? `: ${response}` : ""}`,
     targetType: "Event",
     targetId: eventId,
     ip,
   });
+}
+
+/** Organizers with events who asked to delete their account, oldest first. */
+export async function adminListAccountDeletionRequests() {
+  await connectDB();
+  const users = await User.find({ "deletionRequest.at": { $type: "date" } }).sort({ "deletionRequest.at": 1 }).limit(100).lean();
+  const counts = await Event.aggregate<{ _id: Types.ObjectId; total: number; live: number }>([
+    { $match: { organizer: { $in: users.map((u) => u._id) } } },
+    { $group: { _id: "$organizer", total: { $sum: 1 }, live: { $sum: { $cond: [{ $eq: ["$status", "published"] }, 1, 0] } } } },
+  ]);
+  const byUser = new Map(counts.map((c) => [String(c._id), c]));
+  return users.map((u) => ({
+    ...toAdminUser(u),
+    deletionReason: u.deletionRequest?.reason ?? "",
+    deletionRequestedAt: u.deletionRequest!.at,
+    events: byUser.get(String(u._id))?.total ?? 0,
+    liveEvents: byUser.get(String(u._id))?.live ?? 0,
+  }));
+}
+
+export async function decideAccountDeletion(admin: SessionUser, userId: string, approve: boolean, response: string, ip: string) {
+  assertId(userId, "User");
+  await connectDB();
+  const user = await User.findById(userId).select("username deletionRequest").lean();
+  if (!user || !user.deletionRequest?.at) throw new AppError("This request was not found or was already handled.", "NOT_FOUND");
+  if (approve) {
+    await purgeAccount(userId, { ip, by: admin.id });
+    return;
+  }
+  await User.updateOne({ _id: user._id }, { $set: { deletionRequest: null } });
+  await notify(user._id, {
+    kind: "moderation",
+    title: "Your request to delete your account was declined",
+    body: response || "An admin reviewed your request. Contact us if you have questions.",
+    link: "/dashboard/settings",
+  });
+  await audit({ actorId: admin.id, action: "account.delete_request_declined", summary: `Declined account deletion for @${user.username}${response ? `: ${response}` : ""}`, targetType: "User", targetId: userId, ip });
 }
 
 /* --------------------------------- Users --------------------------------- */
@@ -220,6 +263,15 @@ export async function setUserStatus(admin: SessionUser, userId: string, status: 
   user.statusUntil = status === "suspended" && days > 0 ? new Date(Date.now() + days * 86400_000) : null;
   await user.save();
   if (status !== "active") await Session.deleteMany({ user: user._id });
+  // A banned organizer's live events come down at once but are kept as evidence; lifting the ban restores them.
+  if (status === "banned") {
+    await Event.updateMany(
+      { organizer: user._id, status: "published" },
+      { $set: { status: "suspended", moderation: { reason: "The organizer's account was banned.", at: new Date(), by: oid(admin.id), fromBan: true } } },
+    );
+  } else if (status === "active") {
+    await Event.updateMany({ organizer: user._id, status: "suspended", "moderation.fromBan": true }, { $set: { status: "published", moderation: null } });
+  }
   await sendMail(emails.accountStatus(user.email, user.name, status, reason, user.statusUntil ?? null, user.locale));
   await audit({ actorId: admin.id, action: `user.${status}`, summary: `Set @${user.username} to ${status}${reason ? `: ${reason}` : ""}`, targetType: "User", targetId: userId, ip });
 }

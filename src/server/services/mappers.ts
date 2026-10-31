@@ -45,7 +45,8 @@ export function toEventCard(e: EventWithOrganizer): EventCardDTO {
       registrationClicks: e.stats?.registrationClicks ?? 0,
       favorites: e.stats?.favorites ?? 0,
     },
-    deletionRequestedAt: e.deletionRequest?.at ?? null,
+    removalRequest: e.removalRequest?.at ? { kind: e.removalRequest.kind ?? "delete", reason: e.removalRequest.reason ?? "", at: e.removalRequest.at } : null,
+    publishedAt: e.publishedAt ?? null,
     createdAt: e.createdAt,
   };
 }
@@ -70,7 +71,6 @@ export function toEventDetail(e: EventWithOrganizer): EventDetailDTO {
     sponsors: (e.sponsors ?? []).map((s) => ({ name: s.name, website: s.website ?? "", tier: s.tier })),
     faqs: (e.faqs ?? []).map((f) => ({ question: f.question, answer: f.answer })),
     moderationReason: e.status === "suspended" ? (e.moderation?.reason ?? "") : null,
-    deletionRequest: e.deletionRequest?.at ? { reason: e.deletionRequest.reason ?? "", at: e.deletionRequest.at } : null,
     updatedAt: e.updatedAt,
   };
 }
@@ -119,6 +119,7 @@ export function toProfile(u: IUser): ProfileDTO {
     skills: u.skills ?? [],
     interests: u.interests ?? [],
     emailPrefs: { activity: u.emailPrefs?.activity ?? true, digest: u.emailPrefs?.digest ?? false },
+    deletionRequestedAt: u.deletionRequest?.at ?? null,
     createdAt: u.createdAt,
   };
 }

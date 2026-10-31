@@ -265,7 +265,9 @@ export default function PrivacyPage() {
           <strong>Download</strong> a copy of the data we hold about you in a machine-readable format with &ldquo;Download my data&rdquo; in Settings.
         </li>
         <li>
-          <strong>Delete</strong> your account and personal data permanently with &ldquo;Delete my account&rdquo; in Settings.
+          <strong>Delete</strong> your account and personal data permanently with &ldquo;Delete my account&rdquo; in Settings. If you have posted events, an admin reviews the request
+          first (we aim to decide within 7 days) so that people who registered for your events are protected from fraud. We may delay or decline deletion only where we need the data
+          to investigate suspected fraud or to meet a legal obligation, and we will tell you why.
         </li>
         <li>
           <strong>Withdraw consent</strong> for optional emails at any time in Settings or from the link in any such email. Withdrawing consent does not affect processing that happened

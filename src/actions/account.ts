@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { destroyAllSessions, getCurrentUser, SESSION_COOKIE } from "@/server/auth/session";
 import { changePassword } from "@/server/services/auth";
 import {
+  cancelAccountDeletionRequest,
   deleteAccount,
   markNotificationsRead,
   removeAvatar,
@@ -105,12 +106,29 @@ export async function deleteAccountAction(_prev: ActionResult, formData: FormDat
     await enforceRateLimit(`delete:user:${user.id}`, 5, 3600);
     const data = parseForm(deleteAccountSchema, formData);
     const meta = await getRequestMeta();
-    await deleteAccount(user.id, data.password, meta);
+    const { deleted } = await deleteAccount(user.id, data.password, meta, data.reason);
+    if (!deleted) {
+      refresh();
+      return { ok: true, message: "Request sent. Because you have posted events, an admin will review it first. Your account stays active until then." };
+    }
     (await cookies()).delete(SESSION_COOKIE);
   } catch (err) {
     return toActionError(err);
   }
   redirect("/?deleted=1");
+}
+
+export async function cancelAccountDeletionAction(_prev: ActionResult, _fd: FormData): Promise<ActionResult> {
+  void _prev;
+  void _fd;
+  try {
+    const user = await me();
+    await cancelAccountDeletionRequest(user.id);
+    refresh();
+    return { ok: true, message: "Account deletion request cancelled." };
+  } catch (err) {
+    return toActionError(err);
+  }
 }
 
 export async function markNotificationReadAction(formData: FormData) {

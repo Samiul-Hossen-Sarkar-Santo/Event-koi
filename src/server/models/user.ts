@@ -24,6 +24,8 @@ export interface IUser {
   statusUntil?: Date | null;
   restrictions: { canPost: boolean; canAsk: boolean; canReport: boolean };
   warningsCount: number;
+  /** Organizers with events must wait for an admin before their account is deleted. */
+  deletionRequest?: { reason: string; at: Date } | null;
   lastLoginAt?: Date | null;
   terms: { version: string; acceptedAt: Date; ageConfirmed: boolean };
   createdAt: Date;
@@ -60,6 +62,7 @@ const userSchema = new Schema<IUser>(
       canReport: { type: Boolean, default: true },
     },
     warningsCount: { type: Number, default: 0 },
+    deletionRequest: { type: { reason: { type: String, maxlength: 1000 }, at: Date }, default: null, _id: false },
     lastLoginAt: { type: Date, default: null },
     terms: {
       version: { type: String, required: true },

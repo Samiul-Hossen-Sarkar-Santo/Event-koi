@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { Alert, PageHeader, Skeleton } from "@/components/ui/misc";
 import { EventForm } from "@/components/forms/event-form";
-import { DeletionRequestForm, SuggestCategoryForm } from "@/components/forms/organizer-forms";
+import { RemovalRequestForm, SuggestCategoryForm } from "@/components/forms/organizer-forms";
 import { requireOrganizer } from "@/server/auth/session";
 import { getEventForEdit } from "@/server/services/events";
 import { listActiveCategories } from "@/server/services/categories";
@@ -63,7 +63,13 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         <SuggestCategoryForm />
       </section>
       <div className="mt-8">
-        <DeletionRequestForm id={event.id} title={event.title} requestedAt={event.deletionRequest?.at.toISOString() ?? null} reason={event.deletionRequest?.reason ?? ""} />
+        <RemovalRequestForm
+          id={event.id}
+          title={event.title}
+          status={event.status}
+          publishedAt={event.publishedAt ? event.publishedAt.toISOString() : null}
+          request={event.removalRequest ? { ...event.removalRequest, at: event.removalRequest.at.toISOString() } : null}
+        />
       </div>
     </>
   );

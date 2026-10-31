@@ -16,7 +16,7 @@ import {
   UpgradeForm,
 } from "@/components/dashboard/settings-forms";
 import { requireUser } from "@/server/auth/session";
-import { getProfile } from "@/server/services/account";
+import { getProfile, hasOrganizedEvents } from "@/server/services/account";
 import { formatDate } from "@/lib/datetime";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -39,7 +39,7 @@ async function Content() {
   const { t, lang } = await getT();
   await connection();
   const user = await requireUser("/dashboard/settings");
-  const profile = await getProfile(user.id);
+  const [profile, hasEvents] = await Promise.all([getProfile(user.id), hasOrganizedEvents(user.id)]);
   return (
     <div className="space-y-6">
       <Card>
@@ -95,7 +95,7 @@ async function Content() {
               <Download className="size-4" aria-hidden /> {t("Download my data")}</a>
           </div>
           <div className="border-t border-line pt-5">
-            <DeleteAccountForm isAdmin={profile.role === "admin"} />
+            <DeleteAccountForm isAdmin={profile.role === "admin"} hasEvents={hasEvents} requestedAt={profile.deletionRequestedAt ? profile.deletionRequestedAt.toISOString() : null} />
           </div>
           <p className="text-xs text-slate-500">
             {t("Questions about your data? Read the")}{" "}<Link href="/privacy" className="underline">{t("Privacy Policy")}</Link> {t("or")}{" "}<Link href="/contact" className="underline">{t("contact us")}</Link>.

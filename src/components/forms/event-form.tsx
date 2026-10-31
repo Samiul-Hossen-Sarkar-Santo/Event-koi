@@ -9,6 +9,7 @@ import { CheckboxField, SelectField, TextAreaField, TextField } from "@/componen
 import { controlClass } from "@/components/ui/styles";
 import { EVENT_MODE_LABELS, EVENT_MODES, LIMITS, SPONSOR_TIER_LABELS, SPONSOR_TIERS, type SponsorTier } from "@/lib/constants";
 import { toLocalInputValue } from "@/lib/datetime";
+import { canUnpublishFreely } from "@/lib/event-rules";
 import type { CategoryDTO, EventDetailDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
@@ -251,7 +252,7 @@ export function EventForm({ categories, event, prefill, coverFile }: { categorie
               Save as draft
             </SubmitButton>
           )}
-          {isEdit && event?.status === "published" && (
+          {isEdit && event?.status === "published" && canUnpublishFreely(event.publishedAt) && (
             <SubmitButton name="publish" value="draft" variant="ghost" size="lg" pendingText="Saving…">
               Unpublish (move to drafts)
             </SubmitButton>

@@ -147,9 +147,13 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
               {isOwner ? t("Edit the event to fix the problem, then contact us to request a review.") : null}
             </Alert>
           )}
-          {event.deletionRequest && (isOwner || isAdmin) && (
-            <Alert kind="warning" title="Deletion requested">
-              {isOwner ? t("An admin will review your request. The event stays visible until then.") : t("The organizer asked for this event to be deleted. Review it in the admin panel.")}
+          {event.removalRequest && (isOwner || isAdmin) && (
+            <Alert kind="warning" title={event.removalRequest.kind === "delete" ? "Deletion requested" : "Unpublishing requested"}>
+              {isOwner
+                ? t("An admin will review your request. The event stays visible until then.")
+                : event.removalRequest.kind === "delete"
+                  ? t("The organizer asked for this event to be deleted. Review it in the admin panel.")
+                  : t("The organizer asked for this event to be unpublished. Review it in the admin panel.")}
             </Alert>
           )}
         </div>

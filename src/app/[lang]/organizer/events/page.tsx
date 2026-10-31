@@ -73,9 +73,9 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/orga
                             {e.status}
                           </Badge>
                         )}
-                        {e.deletionRequestedAt && (
+                        {e.removalRequest && (
                           <Badge tone="red" className="ml-2">
-                            Deletion requested
+                            {e.removalRequest.kind === "delete" ? "Deletion requested" : "Unpublishing requested"}
                           </Badge>
                         )}
                         <p className="text-sm text-slate-600">{formatEventWhen(e.startAt, e.endAt, lang)}</p>

@@ -150,6 +150,7 @@ export const emailPrefsSchema = z.object({ activity: checkbox, digest: checkbox 
 export const deleteAccountSchema = z.object({
   password: z.string().min(1, "Enter your password"),
   confirm: z.string().refine((v) => v.trim().toUpperCase() === "DELETE", 'Type "DELETE" to confirm'),
+  reason: optionalText(1000),
 });
 
 /* -------------------------------- Events -------------------------------- */
@@ -343,8 +344,9 @@ export const resolveReportSchema = z.object({
   note: optionalText(1000),
 });
 
-export const deletionRequestSchema = z.object({
-  reason: z.string().trim().min(10, "Tell the admins in a sentence why it should be deleted").max(1000, "Keep it under 1000 characters"),
+export const removalRequestSchema = z.object({
+  kind: z.enum(["unpublish", "delete"]),
+  reason: z.string().trim().min(10, "Tell the admins in a sentence why").max(1000, "Keep it under 1000 characters"),
 });
 
 export const deletionDecisionSchema = z.object({

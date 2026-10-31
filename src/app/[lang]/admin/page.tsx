@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { CalendarDays, Flag, Scale, Tags, Users, Trash2 } from "lucide-react";
+import { CalendarDays, Flag, Scale, Tags, Users, Inbox } from "lucide-react";
 import { Card, CardHeader, PageHeader, Skeleton, StatCard } from "@/components/ui/misc";
 import { requireAdmin } from "@/server/auth/session";
 import { adminOverview } from "@/server/services/admin";
@@ -31,7 +31,7 @@ async function Content() {
     { href: "/admin/reports", label: msg("Open reports"), n: o.openReports, icon: Flag },
     { href: "/admin/appeals", label: msg("Pending appeals"), n: o.pendingAppeals, icon: Scale },
     { href: "/admin/categories", label: msg("Category suggestions"), n: o.pendingCategories, icon: Tags },
-    { href: "/admin/deletions", label: msg("Deletion requests"), n: o.pendingDeletions, icon: Trash2 },
+    { href: "/admin/requests", label: msg("Removal and deletion requests"), n: o.pendingRequests, icon: Inbox },
   ];
   return (
     <div className="space-y-6">

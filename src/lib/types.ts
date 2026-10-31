@@ -6,6 +6,7 @@ import type {
   EventStatus,
   InquiryStatus,
   QuestionStatus,
+  RemovalKind,
   ReportReason,
   ReportStatus,
   Role,
@@ -62,8 +63,10 @@ export type EventCardDTO = {
   status: EventStatus;
   organizer: OrganizerSummary;
   stats: { views: number; registrationClicks: number; favorites: number };
-  /** When the organizer asked an admin to delete this event, if they did. */
-  deletionRequestedAt: Date | null;
+  /** What the organizer asked an admin to do with this event, if anything. */
+  removalRequest: { kind: RemovalKind; reason: string; at: Date } | null;
+  /** First time the event was published. Organizers can unpublish on their own within 24 hours of it. */
+  publishedAt: Date | null;
   createdAt: Date;
 };
 
@@ -80,7 +83,6 @@ export type EventDetailDTO = EventCardDTO & {
   sponsors: { name: string; website: string; tier: SponsorTier }[];
   faqs: { question: string; answer: string }[];
   moderationReason: string | null;
-  deletionRequest: { reason: string; at: Date } | null;
   updatedAt: Date;
 };
 
@@ -137,6 +139,8 @@ export type ProfileDTO = {
   skills: string[];
   interests: string[];
   emailPrefs: { activity: boolean; digest: boolean };
+  /** Set while an admin reviews this person's request to delete their account. */
+  deletionRequestedAt: Date | null;
   createdAt: Date;
 };
 

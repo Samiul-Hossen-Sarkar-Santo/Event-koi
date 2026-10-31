@@ -67,7 +67,10 @@ export default function TermsPage() {
         <li>Keep your password secret and do not share your account. You are responsible for activity on your account.</li>
         <li>Tell us straight away if you think someone else has accessed your account.</li>
         <li>One person may hold one participant account. Organizations may have one organizer account per club or team unless we agree otherwise.</li>
-        <li>You can delete your account at any time from Settings.</li>
+        <li>
+          You can delete your account at any time from Settings. If you have posted events, an admin reviews the request first, because people may have registered for or paid
+          for those events. We aim to decide within 7 days. If we have reason to suspect fraud, we may decline, keep the events and suspend the account while we investigate.
+        </li>
       </ul>
 
       <H2 id="service">4. What Event Koi is, and what it is not</H2>
@@ -101,6 +104,10 @@ export default function TermsPage() {
         <li>The event and its promotion comply with the law, and with the rules of any venue or institution involved, and you hold any permissions the event needs.</li>
         <li>You will deliver advertised prizes and honour advertised terms, or clearly tell participants in time if something changes.</li>
         <li>You will update or remove the listing promptly if the event is changed, postponed or cancelled.</li>
+        <li>
+          You can unpublish an event yourself within 24 hours of first publishing it. After that, and to delete an event at any time, you send a request from the event&apos;s
+          edit page and an admin decides. We may decline while people have registered or paid, or while we look into a complaint. You can still correct your event&apos;s details.
+        </li>
         <li>
           If you use the event importer, you will only import events that you organize or have permission to post, and you will check and correct the imported details before publishing.
           Imported text and images are your content under these Terms.

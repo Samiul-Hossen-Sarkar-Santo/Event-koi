@@ -9,7 +9,8 @@ import {
   adminDeleteQuestion,
   broadcast,
   decideAppeal,
-  decideDeletionRequest,
+  decideAccountDeletion,
+  decideRemovalRequest,
   resolveReport,
   setEventSuspended,
   setUserRestrictions,
@@ -130,12 +131,21 @@ export async function deleteQuestionAction(_p: ActionResult, fd: FormData) {
   });
 }
 
-export async function deletionDecisionAction(_p: ActionResult, fd: FormData) {
+export async function removalDecisionAction(_p: ActionResult, fd: FormData) {
   return run(async () => {
     const { user, ip } = await admin();
     const data = parseForm(deletionDecisionSchema, fd);
-    await decideDeletionRequest(user, idFrom(fd), data.decision === "approved", data.response, ip);
-    return data.decision === "approved" ? "Event deleted and the organizer was notified." : "Request declined and the organizer was notified.";
+    await decideRemovalRequest(user, idFrom(fd), data.decision === "approved", data.response, ip);
+    return data.decision === "approved" ? "Done. The organizer was notified." : "Request declined and the organizer was notified.";
+  });
+}
+
+export async function accountDeletionDecisionAction(_p: ActionResult, fd: FormData) {
+  return run(async () => {
+    const { user, ip } = await admin();
+    const data = parseForm(deletionDecisionSchema, fd);
+    await decideAccountDeletion(user, idFrom(fd), data.decision === "approved", data.response, ip);
+    return data.decision === "approved" ? "Account and its events deleted." : "Request declined and the person was notified.";
   });
 }
 

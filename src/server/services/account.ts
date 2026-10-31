@@ -24,6 +24,12 @@ export async function getProfile(userId: string): Promise<ProfileDTO> {
   return toProfile(user);
 }
 
+/** True if the person has organized any event (deleting their account then needs an admin). */
+export async function hasOrganizedEvents(userId: string): Promise<boolean> {
+  await connectDB();
+  return Boolean(await Event.exists({ organizer: oid(userId) }));
+}
+
 export async function updateProfile(
   userId: string,
   data: { name: string; bio: string; university: string; organization: string; phone: string; website: string; skills: string[]; interests: string[] },
@@ -128,10 +134,11 @@ export async function exportUserData(userId: string) {
 }
 
 /**
- * Permanently delete the account. Organizer events are removed; questions the
- * user asked are kept for the organizer but anonymised.
+ * Delete the account, or, for organizers who have posted events, ask an admin to.
+ * An organizer could otherwise post a fake event, collect fees, and erase the evidence
+ * by deleting their account, so those deletions are reviewed first.
  */
-export async function deleteAccount(userId: string, password: string, meta: { ip?: string }) {
+export async function deleteAccount(userId: string, password: string, meta: { ip?: string }, reason = ""): Promise<{ deleted: boolean }> {
   await connectDB();
   const user = await User.findById(userId).select("+passwordHash");
   if (!user) throw new AppError("Account not found.", "NOT_FOUND");
@@ -140,6 +147,31 @@ export async function deleteAccount(userId: string, password: string, meta: { ip
   }
   if (user.role === "admin") throw new AppError("Admin accounts cannot be self-deleted. Ask another admin to change your role first.", "FORBIDDEN");
 
+  if (await Event.exists({ organizer: user._id })) {
+    if (!user.deletionRequest?.at) {
+      user.deletionRequest = { reason, at: new Date() };
+      await user.save();
+      await audit({ actorId: userId, action: "account.delete_requested", summary: `@${user.username} asked to delete their account`, targetType: "User", targetId: userId, ip: meta.ip });
+    }
+    return { deleted: false };
+  }
+  await purgeAccount(userId, meta);
+  return { deleted: true };
+}
+
+export async function cancelAccountDeletionRequest(userId: string) {
+  await connectDB();
+  await User.updateOne({ _id: oid(userId) }, { $set: { deletionRequest: null } });
+}
+
+/**
+ * Permanently delete the account and everything linked to it. Organizer events are
+ * removed; questions the user asked are kept for the organizer but anonymised.
+ */
+export async function purgeAccount(userId: string, meta: { ip?: string; by?: string } = {}) {
+  await connectDB();
+  const user = await User.findById(userId);
+  if (!user) throw new AppError("Account not found.", "NOT_FOUND");
   const id = user._id;
   const events = await Event.find({ organizer: id }).select("_id coverImage").lean();
   for (const e of events) await purgeEvent(e._id, e.coverImage?.publicId);
@@ -164,6 +196,11 @@ export async function deleteAccount(userId: string, password: string, meta: { ip
   if (user.avatar?.publicId) await deleteImage(user.avatar.publicId);
   const { email, name, username, locale } = user;
   await User.deleteOne({ _id: id });
-  await audit({ actorId: null, action: "account.deleted", summary: `Account @${username} deleted by its owner`, ip: meta.ip });
+  await audit({
+    actorId: meta.by ?? null,
+    action: "account.deleted",
+    summary: meta.by ? `Account @${username} deleted after an admin approved the request` : `Account @${username} deleted by its owner`,
+    ip: meta.ip,
+  });
   await sendMail(emails.accountDeleted(email, name, locale));
 }

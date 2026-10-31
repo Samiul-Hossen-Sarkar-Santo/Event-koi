@@ -40,7 +40,11 @@ const SECTIONS: { id: string; title: string; faqs: { q: string; a: React.ReactNo
       { q: "Can I save a draft?", a: "Yes. Drafts are visible only to you until you publish them." },
       {
         q: "How do I delete an event?",
-        a: "Open the event's edit page and use “Request deletion” with a short reason. An admin reviews it and you get a notification with the decision. To hide an event straight away, unpublish it (move it to drafts).",
+        a: "Open the event's edit page and use “Request deletion” with a short reason. An admin reviews it and you get a notification with the decision. Deleting always needs an admin, because people may have registered or paid.",
+      },
+      {
+        q: "Can I unpublish an event?",
+        a: "Yes, by yourself within 24 hours of first publishing it (“Unpublish” on the edit page). After that, use “Unpublish or delete this event” at the bottom of the edit page and an admin will review it. You can always edit the details.",
       },
       { q: "My category is not listed.", a: "Choose “Other” and suggest a new category on the event form. An admin reviews suggestions." },
       { q: "Can I copy an event from somewhere else?", a: "Yes. On the new event page, use “Import from Facebook or another page” with a link, or paste the event's text. The form is filled in for you; check every field before publishing." },
@@ -61,7 +65,15 @@ const SECTIONS: { id: string; title: string; faqs: { q: string; a: React.ReactNo
     faqs: [
       { q: "I did not get the confirmation email.", a: "Check your spam folder, then use “Resend link” in the banner at the top of the page." },
       { q: "I forgot my password.", a: <>Use <Link href="/forgot-password">Forgot password</Link> to get a reset link by email.</> },
-      { q: "How do I download or delete my data?", a: <>Go to <Link href="/dashboard/settings">Settings</Link>, then “Your data”. You can download everything we store about you or permanently delete your account.</> },
+      {
+        q: "How do I download or delete my data?",
+        a: (
+          <>
+            Go to <Link href="/dashboard/settings">Settings</Link>, then “Your data”. You can download everything we store about you or delete your account. If you have posted
+            events, an admin reviews the deletion first so that people who registered are protected.
+          </>
+        ),
+      },
       { q: "My account was suspended or banned.", a: <>If you think it was a mistake, <Link href="/appeal">submit an appeal</Link>.</> },
     ],
   },
@@ -107,7 +119,11 @@ const SECTIONS_BN: typeof SECTIONS = [
       { q: "খসড়া সেভ করা যায়?", a: "হ্যাঁ। প্রকাশ না করা পর্যন্ত খসড়া শুধু আপনিই দেখতে পান।" },
       {
         q: "ইভেন্ট মুছব কীভাবে?",
-        a: "ইভেন্টের সম্পাদনা পেজে গিয়ে সংক্ষিপ্ত কারণসহ “মুছে ফেলার অনুরোধ” পাঠান। একজন অ্যাডমিন বিষয়টি দেখবেন এবং সিদ্ধান্ত নোটিফিকেশনে জানিয়ে দেওয়া হবে। সঙ্গে সঙ্গে লুকাতে চাইলে ইভেন্টটি অপ্রকাশিত করুন (খসড়ায় সরান)।",
+        a: "ইভেন্টের সম্পাদনা পেজে গিয়ে সংক্ষিপ্ত কারণসহ “মুছে ফেলার অনুরোধ” পাঠান। একজন অ্যাডমিন বিষয়টি দেখবেন এবং সিদ্ধান্ত নোটিফিকেশনে জানিয়ে দেওয়া হবে। মুছতে সবসময় অ্যাডমিনের অনুমোদন লাগে, কারণ কেউ হয়তো নিবন্ধন করেছেন বা টাকা দিয়েছেন।",
+      },
+      {
+        q: "ইভেন্ট অপ্রকাশিত করা যায়?",
+        a: "হ্যাঁ, প্রথমবার প্রকাশের ২৪ ঘণ্টার মধ্যে আপনি নিজেই পারবেন (সম্পাদনা পেজে “অপ্রকাশিত করুন”)। এরপর সম্পাদনা পেজের নিচে “এই ইভেন্ট অপ্রকাশিত বা মুছে ফেলুন” থেকে অনুরোধ পাঠান, একজন অ্যাডমিন দেখবেন। বিস্তারিত তথ্য সবসময় সম্পাদনা করতে পারবেন।",
       },
       { q: "আমার ক্যাটাগরি তালিকায় নেই।", a: "“অন্যান্য” বেছে নিন এবং ইভেন্ট ফর্ম থেকে নতুন ক্যাটাগরির প্রস্তাব দিন। একজন অ্যাডমিন প্রস্তাবগুলো দেখেন।" },
       { q: "অন্য কোথাও থেকে ইভেন্টের তথ্য আনা যায়?", a: "হ্যাঁ। নতুন ইভেন্ট পেজে “Facebook বা অন্য পেজ থেকে ইমপোর্ট” ব্যবহার করে লিংক দিন বা ইভেন্টের লেখা পেস্ট করুন। ফর্মটি আগে থেকে পূরণ হয়ে যাবে, প্রকাশের আগে সব ঘর দেখে নিন।" },
@@ -128,7 +144,15 @@ const SECTIONS_BN: typeof SECTIONS = [
     faqs: [
       { q: "নিশ্চিতকরণ ইমেইল পাইনি।", a: "স্প্যাম ফোল্ডার দেখুন, তারপর পেজের উপরের ব্যানারে “লিংক আবার পাঠান” ব্যবহার করুন।" },
       { q: "পাসওয়ার্ড ভুলে গেছি।", a: <>ইমেইলে রিসেট লিংক পেতে <Link href="/forgot-password">পাসওয়ার্ড ভুলে গেছেন</Link> ব্যবহার করুন।</> },
-      { q: "আমার তথ্য ডাউনলোড বা মুছব কীভাবে?", a: <><Link href="/dashboard/settings">সেটিংস</Link>-এ গিয়ে “আপনার তথ্য” দেখুন। সেখান থেকে আপনার সম্পর্কে রাখা সব তথ্য ডাউনলোড করতে বা অ্যাকাউন্ট স্থায়ীভাবে মুছে ফেলতে পারবেন।</> },
+      {
+        q: "আমার তথ্য ডাউনলোড বা মুছব কীভাবে?",
+        a: (
+          <>
+            <Link href="/dashboard/settings">সেটিংস</Link>-এ গিয়ে “আপনার তথ্য” দেখুন। সেখান থেকে আপনার সম্পর্কে রাখা সব তথ্য ডাউনলোড করতে বা অ্যাকাউন্ট মুছে ফেলতে পারবেন। আপনি ইভেন্ট
+            পোস্ট করে থাকলে নিবন্ধনকারীদের সুরক্ষার জন্য আগে একজন অ্যাডমিন অনুরোধটি দেখবেন।
+          </>
+        ),
+      },
       { q: "আমার অ্যাকাউন্ট স্থগিত বা নিষিদ্ধ করা হয়েছে।", a: <>ভুল হয়েছে মনে হলে <Link href="/appeal">আপিল করুন</Link>।</> },
     ],
   },

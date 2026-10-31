@@ -117,6 +117,12 @@ export const SORT_LABELS: Record<SortOption, string> = {
   popular: msg("Most popular"),
 };
 
+/** Organizers may unpublish an event on their own only this long after it was first published. */
+export const UNPUBLISH_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export const REMOVAL_KINDS = ["unpublish", "delete"] as const;
+export type RemovalKind = (typeof REMOVAL_KINDS)[number];
+
 export const LIMITS = {
   eventsPerPage: 12,
   adminPageSize: 25,

@@ -9,7 +9,8 @@ import { AppError } from "../errors";
 import { deleteImage, uploadImage } from "../storage";
 import { isSelectableCategory } from "./categories";
 import { ORGANIZER_FIELDS, paginate, toEventCard, toEventDetail, type EventWithOrganizer } from "./mappers";
-import { LIMITS } from "@/lib/constants";
+import { LIMITS, type RemovalKind } from "@/lib/constants";
+import { canUnpublishFreely } from "@/lib/event-rules";
 import { slugify } from "@/lib/utils";
 import type { EventCardDTO, EventDetailDTO, Paginated, SessionUser } from "@/lib/types";
 import type { BrowseInput, EventInput } from "../validation";
@@ -221,6 +222,11 @@ export async function updateEvent(user: SessionUser, id: string, input: EventInp
   if (!event) throw new AppError("Event not found.", "NOT_FOUND");
   if (!isOwner(user, String(event.organizer))) throw new AppError("You can only edit your own events.", "FORBIDDEN");
   assertCanPost(user);
+  // Taking a live event down after the first 24 hours needs an admin (see requestEventRemoval).
+  if (event.status === "published" && input.publish !== "publish" && !canUnpublishFreely(event.publishedAt)) {
+    throw new AppError("This event has been live for more than 24 hours, so it can only be unpublished by an admin. Use “Unpublish or delete this event” at the bottom of this page.", "FORBIDDEN");
+  }
+
   if (event.category !== input.category && !(await isSelectableCategory(input.category))) {
     throw new AppError("Choose a category from the list.", "BAD_REQUEST", { category: "Invalid category" });
   }
@@ -247,28 +253,29 @@ export async function updateEvent(user: SessionUser, id: string, input: EventInp
 }
 
 /**
- * Organizers cannot delete events themselves: they ask, and an admin decides.
- * (An admin who organized the event can delete it from the admin panel directly.)
+ * Organizers cannot delete events, or unpublish them after the first 24 hours, on their
+ * own: people may already have registered or paid. They ask, and an admin decides.
  */
-export async function requestEventDeletion(user: SessionUser, id: string, reason: string) {
+export async function requestEventRemoval(user: SessionUser, id: string, kind: RemovalKind, reason: string) {
   if (!Types.ObjectId.isValid(id)) throw new AppError("Event not found.", "NOT_FOUND");
   await connectDB();
-  const event = await Event.findById(id).select("title organizer deletionRequest");
+  const event = await Event.findById(id).select("title organizer status removalRequest");
   if (!event) throw new AppError("Event not found.", "NOT_FOUND");
-  if (!isOwner(user, String(event.organizer))) throw new AppError("You can only request deletion of your own events.", "FORBIDDEN");
-  if (event.deletionRequest?.at) throw new AppError("You have already asked to delete this event. An admin will review it soon.");
-  event.deletionRequest = { reason, at: new Date() };
+  if (!isOwner(user, String(event.organizer))) throw new AppError("You can only request changes to your own events.", "FORBIDDEN");
+  if (event.removalRequest?.at) throw new AppError("You already have a pending request for this event. An admin will review it soon.");
+  if (kind === "unpublish" && event.status !== "published") throw new AppError("Only published events can be unpublished.");
+  event.removalRequest = { kind, reason, at: new Date() };
   await event.save();
   return { title: event.title };
 }
 
-export async function cancelEventDeletionRequest(user: SessionUser, id: string) {
+export async function cancelEventRemovalRequest(user: SessionUser, id: string) {
   if (!Types.ObjectId.isValid(id)) throw new AppError("Event not found.", "NOT_FOUND");
   await connectDB();
-  const event = await Event.findById(id).select("title organizer deletionRequest");
+  const event = await Event.findById(id).select("title organizer removalRequest");
   if (!event) throw new AppError("Event not found.", "NOT_FOUND");
   if (!isOwner(user, String(event.organizer))) throw new AppError("You can only manage your own events.", "FORBIDDEN");
-  event.deletionRequest = null;
+  event.removalRequest = null;
   await event.save();
   return { title: event.title };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useOptimistic, useState } from "react";
 import Link from "next/link";
 import { Heart, Share2, Link2, Check, Flag } from "lucide-react";
 import { toggleFavoriteAction, reportAction } from "@/actions/engagement";
@@ -10,31 +10,41 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { SelectField, TextAreaField } from "@/components/ui/field";
 import { REPORT_REASONS, REPORT_REASON_LABELS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 
 export function FavoriteButton({ eventId, initial, signedIn, returnTo }: { eventId: string; initial: boolean; signedIn: boolean; returnTo: string }) {
   const [state, action, pending] = useActionState<ActionResult<{ saved: boolean }>, FormData>(toggleFavoriteAction, { ok: true });
-  const saved = state.ok && state.data ? state.data.saved : initial;
+  const confirmed = state.ok && state.data ? state.data.saved : initial;
+  // Flip the heart immediately; the server result replaces it when it arrives.
+  const [saved, setSaved] = useOptimistic(confirmed);
+  const { t } = useT();
   if (!signedIn) {
     return (
       <Link href={`/login?next=${encodeURIComponent(returnTo)}`} className={buttonClass("outline", "md")}>
-        <Heart className="size-4" aria-hidden /> Save
+        <Heart className="size-4" aria-hidden /> {t("Save")}
       </Link>
     );
   }
   return (
-    <form action={action}>
+    <form
+      action={(fd) => {
+        setSaved(!saved);
+        action(fd);
+      }}
+    >
       <input type="hidden" name="eventId" value={eventId} />
       <button type="submit" disabled={pending} aria-pressed={saved} className={buttonClass(saved ? "secondary" : "outline", "md")}>
         <Heart className={cn("size-4", saved && "fill-brand-700 text-brand-700")} aria-hidden />
-        {saved ? "Saved" : "Save"}
+        {saved ? t("Saved") : t("Save")}
       </button>
-      {!state.ok && <p className="mt-1 text-xs text-red-700">{state.error}</p>}
+      {!state.ok && <p className="mt-1 text-xs text-red-700">{t(state.error)}</p>}
     </form>
   );
 }
 
 export function ShareButtons({ url, title }: { url: string; title: string }) {
   const [copied, setCopied] = useState(false);
+  const { t } = useT();
   const text = encodeURIComponent(`${title} ${url}`);
   const enc = encodeURIComponent(url);
   async function copy() {
@@ -57,11 +67,11 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
       await copy();
     }
   }
-  const link = "inline-flex h-9 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50";
+  const link = "inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm font-medium text-slate-700 hover:bg-slate-50";
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" onClick={nativeShare} className={link}>
-        <Share2 className="mr-1.5 size-4" aria-hidden /> Share
+        <Share2 className="mr-1.5 size-4" aria-hidden /> {t("Share")}
       </button>
       <a className={link} href={`https://www.facebook.com/sharer/sharer.php?u=${enc}`} target="_blank" rel="noopener noreferrer">
         Facebook
@@ -74,13 +84,15 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
       </a>
       <button type="button" onClick={copy} className={link} aria-live="polite">
         {copied ? <Check className="mr-1.5 size-4 text-emerald-600" aria-hidden /> : <Link2 className="mr-1.5 size-4" aria-hidden />}
-        {copied ? "Copied" : "Copy link"}
+        {copied ? t("Copied") : t("Copy link")}
       </button>
     </div>
   );
 }
 
-export function ReportForm({ targetType, targetId, signedIn, returnTo, label = "Report" }: { targetType: "event" | "user" | "question"; targetId: string; signedIn: boolean; returnTo: string; label?: string }) {
+export function ReportForm({ targetType, targetId, signedIn, returnTo, label: rawLabel = "Report" }: { targetType: "event" | "user" | "question"; targetId: string; signedIn: boolean; returnTo: string; label?: string }) {
+  const { t } = useT();
+  const label = t(rawLabel);
   if (!signedIn) {
     return (
       <Link href={`/login?next=${encodeURIComponent(returnTo)}`} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-red-700">
@@ -93,7 +105,7 @@ export function ReportForm({ targetType, targetId, signedIn, returnTo, label = "
       <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm text-slate-500 hover:text-red-700 [&::-webkit-details-marker]:hidden">
         <Flag className="size-4" aria-hidden /> {label}
       </summary>
-      <div className="mt-3 rounded-lg border border-line bg-white p-4">
+      <div className="mt-3 rounded-lg border border-line bg-surface p-4">
         <ActionForm action={reportAction} keepInline toastOnSuccess={false} className="space-y-3" resetOnSuccess>
           <input type="hidden" name="targetType" value={targetType} />
           <input type="hidden" name="targetId" value={targetId} />

@@ -75,8 +75,10 @@ describe("validation", () => {
     expect(eventSchema.safeParse({ ...validEvent, faqs: many }).success).toBe(false);
   });
   it("requires terms and age confirmation at signup, but not marketing consent", () => {
-    const base = { name: "Rina", username: "rina_1", email: "Rina@Example.com", password: "abc12345" };
+    const base = { name: "Rina", username: "rina_1", email: "Rina@Example.com", password: "abc12345", confirm: "abc12345" };
     expect(signupSchema.safeParse(base).success).toBe(false);
+    // The two password fields must match.
+    expect(signupSchema.safeParse({ ...base, confirm: "abc12346", acceptTerms: "on", ageConfirm: "on" }).success).toBe(false);
     const ok = signupSchema.safeParse({ ...base, acceptTerms: "on", ageConfirm: "on" });
     expect(ok.success).toBe(true);
     if (ok.success) {

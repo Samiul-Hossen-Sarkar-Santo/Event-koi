@@ -11,6 +11,7 @@ import { audit } from "@/server/services/audit";
 import { connectDB } from "@/server/db";
 import { User } from "@/server/models/user";
 import { parseForm, safeNext } from "./helpers";
+import { getRequestLang } from "@/i18n/server";
 
 export async function signupAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   let next = "/dashboard?welcome=1";
@@ -18,7 +19,7 @@ export async function signupAction(_prev: ActionResult, formData: FormData): Pro
     const meta = await getRequestMeta();
     await enforceRateLimit(`signup:ip:${meta.ip}`, ...RATE_LIMITS.signupPerIp, "Too many sign-ups from this network. Please try again later.");
     const data = parseForm(signupSchema, formData);
-    const user = await registerUser(data);
+    const user = await registerUser({ ...data, locale: await getRequestLang() });
     await createSession(user, meta);
     await audit({ actorId: String(user._id), action: "auth.signup", summary: `New ${user.role} account @${user.username}`, ip: meta.ip });
     if (user.role === "organizer") next = "/organizer?welcome=1";
@@ -36,7 +37,7 @@ export async function loginAction(_prev: ActionResult, formData: FormData): Prom
     await enforceRateLimit(`login:ip:${meta.ip}`, ...RATE_LIMITS.loginPerIp);
     await enforceRateLimit(`login:email:${data.email}`, ...RATE_LIMITS.loginPerEmail, "Too many sign-in attempts for this account. Please wait 15 minutes or reset your password.");
     const user = await authenticate(data.email, data.password);
-    await createSession(user, meta);
+    await createSession(user, meta, { remember: data.remember });
     if (user.role === "admin") {
       await audit({ actorId: String(user._id), action: "auth.admin_login", summary: `Admin @${user.username} signed in`, ip: meta.ip });
     }

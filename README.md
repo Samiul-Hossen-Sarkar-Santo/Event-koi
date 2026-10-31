@@ -6,13 +6,19 @@ Event Koi is a central hub for hackathons, programming contests, business compet
 
 ## Features
 
+- **English and Bangla:** the whole interface, emails and notifications in both languages (switch from the header), with Bangla digits and dates.
+- **Light and dark mode:** follows the device by default, switchable from the header.
 - **Discover:** search, filter by category, date, format and open registration; category pages; organizer profiles.
 - **Event pages:** rich details (prizes, rules, schedule, speakers, sponsors, FAQs), deadline, map link, add to calendar, share buttons, link previews on Facebook/WhatsApp, structured data for Google.
 - **Participants:** save events, ask organizers questions, notifications, profile, data export and account deletion.
-- **Organizers:** create/edit/draft/unpublish/delete events with cover images, Q&A inbox with public answers, sponsor inquiries, analytics (views, registration clicks, saves).
+- **Organizers:** import an event from a Facebook link, another website or pasted text to pre-fill the form; create/edit/draft/unpublish/delete events with cover images, Q&A inbox with public answers, sponsor inquiries, analytics (views, registration clicks, saves).
 - **Admins:** moderation queue (reports), event suspension and removal, user suspension/ban/restrictions/warnings/roles, appeals, categories and organizer suggestions, announcements, audit log.
 - **Security:** hashed passwords, revocable database sessions, immediate effect of bans, rate limiting, upload validation by file content, strict headers and CSP, CSRF protection, no data leaks in public pages.
 - **Legal:** Terms of Service, Privacy Policy, Community Guidelines, Cookie Policy, Copyright and Takedown Policy, Event Disclaimer, signup consent records.
+
+## Speed
+
+`npm run dev` compiles each page the first time you open it, so clicks feel slow in development. Judge speed with a production build: `npm run build && npm start` (pages respond in tens of milliseconds).
 
 ## Tech stack
 

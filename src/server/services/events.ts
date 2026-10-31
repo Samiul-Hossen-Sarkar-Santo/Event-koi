@@ -341,12 +341,13 @@ export async function organizerStats(organizerId: string) {
       .lean(),
   ]);
 
-  const months: { label: string; events: number; views: number; clicks: number }[] = [];
+  const months: { label: string; date: Date; events: number; views: number; clicks: number }[] = [];
   for (let i = -4; i <= 1; i++) {
     const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
     const hit = monthly.find((x) => x._id.y === d.getFullYear() && x._id.m === d.getMonth() + 1);
     months.push({
       label: d.toLocaleString("en-US", { month: "short" }),
+      date: d,
       events: hit?.events ?? 0,
       views: hit?.views ?? 0,
       clicks: hit?.clicks ?? 0,

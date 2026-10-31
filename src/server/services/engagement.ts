@@ -67,9 +67,9 @@ export async function askQuestion(user: SessionUser, eventId: string, question: 
   if (String(event.organizer) === user.id) throw new AppError("You cannot ask questions on your own event.");
   await Question.create({ event: event._id, organizer: event.organizer, asker: oid(user.id), askerName: user.name, question });
   await notify(event.organizer, { kind: "question", title: `New question on ${event.title}`, body: question.slice(0, 300), link: "/organizer/questions" });
-  const organizer = await User.findById(event.organizer).select("email emailPrefs").lean();
+  const organizer = await User.findById(event.organizer).select("email emailPrefs locale").lean();
   if (organizer && organizer.emailPrefs?.activity !== false) {
-    await sendMail(emails.newQuestion(organizer.email, event.title, question));
+    await sendMail(emails.newQuestion(organizer.email, event.title, question, organizer.locale));
   }
 }
 
@@ -139,7 +139,7 @@ export async function answerQuestion(user: SessionUser, questionId: string, answ
   await q.save();
   if (q.asker) {
     const [asker, event] = await Promise.all([
-      User.findById(q.asker).select("email emailPrefs").lean(),
+      User.findById(q.asker).select("email emailPrefs locale").lean(),
       Event.findById(q.event).select("title slug").lean(),
     ]);
     if (event) {
@@ -150,7 +150,7 @@ export async function answerQuestion(user: SessionUser, questionId: string, answ
         link: `/events/${event.slug}`,
       });
       if (firstAnswer && asker && asker.emailPrefs?.activity !== false) {
-        await sendMail(emails.questionAnswered(asker.email, event.title, event.slug, q.question, answer));
+        await sendMail(emails.questionAnswered(asker.email, event.title, event.slug, q.question, answer, asker.locale));
       }
     }
   }
@@ -174,7 +174,7 @@ export async function setQuestionArchived(user: SessionUser, questionId: string,
 
 export async function createInquiry(
   eventId: string,
-  data: { company: string; contactName: string; email: string; phone: string; message: string },
+  data: { company: string; contactName: string; email: string; phone: string; message: string; locale?: "en" | "bn" },
 ) {
   assertId(eventId, "Event");
   await connectDB();
@@ -182,8 +182,8 @@ export async function createInquiry(
   if (!event) throw new AppError("Event not found.", "NOT_FOUND");
   await SponsorInquiry.create({ event: event._id, organizer: event.organizer, ...data });
   await notify(event.organizer, { kind: "inquiry", title: `Sponsorship inquiry for ${event.title}`, body: `${data.company} wants to talk about sponsoring.`, link: "/organizer/inquiries" });
-  const organizer = await User.findById(event.organizer).select("email emailPrefs").lean();
-  if (organizer && organizer.emailPrefs?.activity !== false) await sendMail(emails.newInquiry(organizer.email, event.title, data.company));
+  const organizer = await User.findById(event.organizer).select("email emailPrefs locale").lean();
+  if (organizer && organizer.emailPrefs?.activity !== false) await sendMail(emails.newInquiry(organizer.email, event.title, data.company, organizer.locale));
 }
 
 export async function listOrganizerInquiries(user: SessionUser, archived: boolean): Promise<InquiryDTO[]> {
@@ -217,7 +217,7 @@ export async function updateInquiryStatus(user: SessionUser, inquiryId: string, 
   if (changed && notifySponsor && status !== "archived" && status !== "new") {
     const event = await Event.findById(inq.event).select("title contact").lean();
     if (event) {
-      await sendMail(emails.inquiryStatus(inq.email, inq.contactName, event.title, INQUIRY_STATUS_LABELS[status], event.contact?.email || null));
+      await sendMail(emails.inquiryStatus(inq.email, inq.contactName, event.title, INQUIRY_STATUS_LABELS[status], event.contact?.email || null, inq.locale ?? "en"));
     }
   }
 }

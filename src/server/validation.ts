@@ -66,21 +66,25 @@ const checkbox = z
 
 /* --------------------------------- Auth --------------------------------- */
 
-export const signupSchema = z.object({
+export const signupSchema = z
+  .object({
   name: z.string().trim().min(2, "Enter your name").max(80),
   username: usernameSchema,
   email: emailSchema,
   password: passwordSchema,
+  confirm: z.string().optional().default(""),
   role: z.enum(["user", "organizer"]).default("user"),
   organization: optionalText(120),
   acceptTerms: checkbox.refine((v) => v, "You must accept the Terms and Privacy Policy to continue"),
   ageConfirm: checkbox.refine((v) => v, "Please confirm this to continue"),
   digest: checkbox,
-});
+  })
+  .refine((d) => d.password === d.confirm, { message: "Passwords do not match", path: ["confirm"] });
 
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, "Enter your password").max(128),
+  remember: checkbox,
 });
 
 export const forgotSchema = z.object({ email: emailSchema });

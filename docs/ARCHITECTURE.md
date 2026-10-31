@@ -34,8 +34,8 @@ Rules that keep the build happy:
 
 | Concern | How it is handled |
 | --- | --- |
-| Passwords | bcrypt (12 rounds) |
-| Sessions | Random 256-bit token in an `httpOnly`, `secure`, `SameSite=Lax`, `__Host-` cookie. Only its SHA-256 hash is stored, with a TTL index. Users: 30 days. Admins: 12 hours. |
+| Passwords | scrypt (N=16384, r=8, p=1) with a random salt, run off the main thread. Old bcrypt hashes still verify. |
+| Sessions | Random 256-bit token in an `httpOnly`, `secure`, `SameSite=Lax`, `__Host-` cookie. Only its SHA-256 hash is stored, with a TTL index. Users: 30 days (or a browser-session cookie of at most a day when "Keep me signed in" is off). Admins: 12 hours. |
 | Bans and role changes | Checked on every request; sessions are deleted when status or role changes |
 | CSRF | Server Actions only accept same-origin POSTs; cookies are `SameSite=Lax` |
 | XSS | React escapes all output; no user HTML is ever rendered; JSON-LD is escaped; strict CSP |
@@ -75,3 +75,24 @@ The free tiers handle a launch comfortably. When traffic grows:
 4. Add a Server Action in `actions/` following the five steps above.
 5. Build the page or component; wrap database reads in `<Suspense>` with `await connection()`.
 6. Add a test in `tests/`.
+
+## Languages (English and Bangla)
+
+- Every page lives under `src/app/[lang]`. URLs stay clean (`/events`, not `/bn/events`): `src/proxy.ts` picks the language from the `ek_lang` cookie (or the browser's Accept-Language on the first visit) and rewrites internally. Visiting `/bn/...` or adding `?lang=bn` sets the cookie and redirects to the clean URL.
+- English text is the translation key. Server components call `const { t, lang } = await getT()`, client components call `useT()`. Form fields, buttons, alerts, badges, page headers and empty states translate plain-string props themselves.
+- Bangla lives in `src/i18n/bn.ts`. Keys may contain `{placeholders}`; already formatted messages from the server (for example rate-limit errors) are matched against those templates. Run `npm run i18n:check` after adding UI text: it lists every string without a Bangla translation.
+- Dates and numbers: pass `lang` to the helpers in `lib/datetime.ts` (Bangla digits and month names).
+- Emails use the language saved on the account (`user.locale`), which follows the last language the person picked.
+- Legal pages keep the full English text (the binding version) with a plain-language Bangla summary on top.
+
+## Theme
+
+Light, dark or system. The choice is stored in `localStorage` (`ek_theme`) and applied by a tiny inline script before the first paint. Dark mode remaps the colour palette in `globals.css`, so components use the normal Tailwind colours and semantic tokens (`bg-surface`, `bg-primary`, `bg-night`).
+
+## Event importer
+
+`src/lib/event-import.ts` (pure, unit-tested) turns pasted text, a web page's schema.org/Open Graph data or a Bright Data Facebook record into a draft. `src/server/services/event-import.ts` fetches links with SSRF protection (public IPs only, redirects re-checked, size and time limits). Nothing is saved: the draft pre-fills the normal event form, which the organizer reviews and publishes.
+
+## Auth across tabs
+
+`components/layout/auth-sync.tsx` broadcasts the signed-in user id over a `BroadcastChannel` and re-checks `/api/session` when a tab becomes visible, so every tab follows the latest sign-in or sign-out.

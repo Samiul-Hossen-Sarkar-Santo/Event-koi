@@ -18,8 +18,10 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "@/components/ui/field";
 import { CATEGORY_ICONS, type AccountStatus, type Role } from "@/lib/constants";
 import type { CategoryDTO } from "@/lib/types";
+import { useT } from "@/i18n/client";
 
 export function EventModerationForms({ id, status }: { id: string; status: string }) {
+  const { t } = useT();
   return (
     <div className="flex flex-wrap items-start gap-2">
       {status === "suspended" ? (
@@ -32,8 +34,8 @@ export function EventModerationForms({ id, status }: { id: string; status: strin
         </ActionForm>
       ) : (
         <details>
-          <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-lg border border-line bg-white px-3 text-sm font-semibold hover:bg-slate-50 [&::-webkit-details-marker]:hidden">Suspend…</summary>
-          <ActionForm action={suspendEventAction} className="mt-2 w-72 space-y-2 rounded-lg border border-line bg-white p-3 shadow-lg">
+          <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:bg-slate-50 [&::-webkit-details-marker]:hidden">{t("Suspend…")}</summary>
+          <ActionForm action={suspendEventAction} className="mt-2 w-72 space-y-2 rounded-lg border border-line bg-surface p-3 shadow-lg">
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="suspend" value="1" />
             <TextAreaField label="Reason (sent to the organizer)" name="reason" rows={2} required maxLength={1000} />
@@ -44,8 +46,8 @@ export function EventModerationForms({ id, status }: { id: string; status: strin
         </details>
       )}
       <details>
-        <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-red-50 [&::-webkit-details-marker]:hidden">Delete…</summary>
-        <ActionForm action={adminDeleteEventAction} className="mt-2 w-72 space-y-2 rounded-lg border border-red-200 bg-white p-3 shadow-lg">
+        <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-red-50 [&::-webkit-details-marker]:hidden">{t("Delete…")}</summary>
+        <ActionForm action={adminDeleteEventAction} className="mt-2 w-72 space-y-2 rounded-lg border border-red-200 bg-surface p-3 shadow-lg">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="confirm" value="yes" />
           <TextAreaField label="Reason (sent to the organizer)" name="reason" rows={2} maxLength={1000} />

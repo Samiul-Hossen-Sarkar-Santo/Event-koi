@@ -11,6 +11,7 @@ import { sendMail } from "@/server/email/mailer";
 import { emails } from "@/server/email/templates";
 import { publicSettings } from "@/server/env";
 import { isObjectId, parseForm } from "./helpers";
+import { getRequestLang } from "@/i18n/server";
 
 export async function toggleFavoriteAction(_prev: ActionResult<{ saved: boolean }>, formData: FormData): Promise<ActionResult<{ saved: boolean }>> {
   try {
@@ -49,7 +50,7 @@ export async function sponsorInquiryAction(_prev: ActionResult, formData: FormDa
     const ip = await getClientIp();
     await enforceRateLimit(`inquiry:ip:${ip}`, ...RATE_LIMITS.inquiryPerIp);
     const data = parseForm(inquirySchema, formData);
-    await createInquiry(eventId, { company: data.company, contactName: data.contactName, email: data.email, phone: data.phone, message: data.message });
+    await createInquiry(eventId, { company: data.company, contactName: data.contactName, email: data.email, phone: data.phone, message: data.message, locale: await getRequestLang() });
     return { ok: true, message: "Thanks! Your inquiry was sent to the organizers. They will contact you by email." };
   } catch (err) {
     return toActionError(err);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/i18n/client";
 import {
   avatarAction,
   changePasswordAction,
@@ -12,8 +13,8 @@ import {
 } from "@/actions/account";
 import { signOutEverywhereAction } from "@/actions/auth";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { CheckboxField, TextAreaField, TextField } from "@/components/ui/field";
-import { Avatar } from "@/components/ui/misc";
+import { CheckboxField, TextAreaField, PasswordField, TextField } from "@/components/ui/field";
+import { Avatar } from "@/components/ui/avatar";
 import type { ProfileDTO } from "@/lib/types";
 
 export function ProfileForm({ profile }: { profile: ProfileDTO }) {
@@ -40,6 +41,7 @@ export function ProfileForm({ profile }: { profile: ProfileDTO }) {
 
 export function AvatarForm({ name, url }: { name: string; url: string | null }) {
   const [preview, setPreview] = useState<string | null>(null);
+  const { t } = useT();
   return (
     <div className="flex flex-wrap items-center gap-5">
       <Avatar name={name} url={preview ?? url} size={72} />
@@ -59,7 +61,7 @@ export function AvatarForm({ name, url }: { name: string; url: string | null }) 
             Upload
           </SubmitButton>
         </ActionForm>
-        <p className="text-xs text-slate-500">JPG, PNG or WebP, up to 2 MB.</p>
+        <p className="text-xs text-slate-500">{t("JPG, PNG or WebP, up to 2 MB.")}</p>
         {url && (
           <ActionForm action={removeAvatarAction}>
             <SubmitButton variant="ghost" size="sm">
@@ -73,11 +75,12 @@ export function AvatarForm({ name, url }: { name: string; url: string | null }) 
 }
 
 export function EmailPrefsForm({ prefs }: { prefs: { activity: boolean; digest: boolean } }) {
+  const { t } = useT();
   return (
     <ActionForm action={emailPrefsAction} className="space-y-3">
       <CheckboxField name="activity" defaultChecked={prefs.activity} label="Activity emails" hint="Replies to your questions, and new questions or sponsorship inquiries on your events." />
       <CheckboxField name="digest" defaultChecked={prefs.digest} label="Updates and announcements" hint="Occasional news about new events and features. Optional." />
-      <p className="text-xs text-slate-500">Security emails (password resets, account changes) are always sent.</p>
+      <p className="text-xs text-slate-500">{t("Security emails (password resets, account changes) are always sent.")}</p>
       <SubmitButton size="sm" pendingText="Saving…">
         Save preferences
       </SubmitButton>
@@ -88,9 +91,9 @@ export function EmailPrefsForm({ prefs }: { prefs: { activity: boolean; digest: 
 export function PasswordForm() {
   return (
     <ActionForm action={changePasswordAction} className="grid gap-4 sm:max-w-md" resetOnSuccess>
-      <TextField label="Current password" name="current" type="password" autoComplete="current-password" required />
-      <TextField label="New password" name="password" type="password" autoComplete="new-password" required minLength={8} hint="At least 8 characters with a letter and a number." />
-      <TextField label="Confirm new password" name="confirm" type="password" autoComplete="new-password" required />
+      <PasswordField label="Current password" name="current" autoComplete="current-password" required />
+      <PasswordField label="New password" name="password" autoComplete="new-password" required minLength={8} hint="At least 8 characters with a letter and a number." />
+      <PasswordField label="Confirm new password" name="confirm" autoComplete="new-password" required />
       <div>
         <SubmitButton pendingText="Saving…">Change password</SubmitButton>
       </div>
@@ -109,7 +112,8 @@ export function SignOutOthersForm() {
 }
 
 export function UpgradeForm({ verified }: { verified: boolean }) {
-  if (!verified) return <p className="text-sm text-amber-800">Confirm your email address first, then you can switch to an organizer account.</p>;
+  const { t } = useT();
+  if (!verified) return <p className="text-sm text-amber-800">{t("Confirm your email address first, then you can switch to an organizer account.")}</p>;
   return (
     <ActionForm action={upgradeOrganizerAction} className="flex flex-wrap items-end gap-3">
       <TextField className="min-w-64 flex-1" label="Club or organization name" name="organization" optional maxLength={120} />
@@ -119,17 +123,19 @@ export function UpgradeForm({ verified }: { verified: boolean }) {
 }
 
 export function DeleteAccountForm({ isAdmin }: { isAdmin: boolean }) {
-  if (isAdmin) return <p className="text-sm text-slate-600">Admin accounts cannot be deleted here. Ask another admin to change your role first.</p>;
+  const { t } = useT();
+  if (isAdmin) return <p className="text-sm text-slate-600">{t("Admin accounts cannot be deleted here. Ask another admin to change your role first.")}</p>;
   return (
     <details className="rounded-lg border border-red-200 bg-red-50/50 p-4">
-      <summary className="cursor-pointer text-sm font-semibold text-red-700">Delete my account</summary>
+      <summary className="cursor-pointer text-sm font-semibold text-red-700">{t("Delete my account")}</summary>
       <div className="mt-3 space-y-3 text-sm text-slate-700">
         <p>
-          This permanently deletes your account, your saved events and notifications. If you are an organizer, <strong>all your events are deleted too</strong>, along with their
-          questions and sponsorship inquiries. Questions you asked on other events stay with those organizers but are no longer linked to you. This cannot be undone.
+          {t("This permanently deletes your account, your saved events and notifications.")}{" "}
+          <strong>{t("If you are an organizer, all your events are deleted too, along with their questions and sponsorship inquiries.")}</strong>{" "}
+          {t("Questions you asked on other events stay with those organizers but are no longer linked to you. This cannot be undone.")}
         </p>
         <ActionForm action={deleteAccountAction} className="grid gap-3 sm:max-w-md">
-          <TextField label="Your password" name="password" type="password" autoComplete="current-password" required />
+          <PasswordField label="Your password" name="password" autoComplete="current-password" required />
           <TextField label='Type "DELETE" to confirm' name="confirm" required autoComplete="off" />
           <div>
             <SubmitButton variant="danger" pendingText="Deleting…">

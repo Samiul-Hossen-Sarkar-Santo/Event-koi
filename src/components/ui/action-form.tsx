@@ -6,6 +6,7 @@ import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import type { ActionResult } from "@/server/errors";
 import { buttonClass } from "./button";
 import { toast } from "./toaster";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 type FormAction = (state: ActionResult, formData: FormData) => Promise<ActionResult>;
@@ -75,20 +76,21 @@ export function ActionForm({
 export function FormMessage({ className }: { className?: string }) {
   const state = useFormState();
   const toastMode = useContext(ToastModeContext);
+  const { t } = useT();
   if (state.ok && !state.message) return null;
   if (state.ok) {
     if (toastMode) return null;
     return (
       <div role="status" className={cn("col-span-full mb-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800", className)}>
         <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <span>{state.message}</span>
+        <span>{t(state.message ?? "")}</span>
       </div>
     );
   }
   return (
     <div role="alert" className={cn("col-span-full mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800", className)}>
       <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span>{state.error}</span>
+      <span>{t(state.error)}</span>
     </div>
   );
 }
@@ -104,10 +106,12 @@ export function SubmitButton({
   const ctxPending = useContext(FormPendingContext);
   const { pending: statusPending } = useFormStatus();
   const pending = ctxPending ?? statusPending;
+  const { t } = useT();
+  const label = typeof children === "string" ? t(children) : children;
   return (
     <button type="submit" disabled={pending || props.disabled} aria-disabled={pending} className={buttonClass(variant, size, className)} {...props}>
       {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-      {pending ? (pendingText ?? children) : children}
+      {pending ? (pendingText ? t(pendingText) : label) : label}
     </button>
   );
 }
@@ -115,11 +119,12 @@ export function SubmitButton({
 /** Field error text for a named input, read from the nearest ActionForm. */
 export function FieldError({ name, id }: { name: string; id?: string }) {
   const state = useFormState();
+  const { t } = useT();
   const msg = !state.ok ? state.fieldErrors?.[name] : undefined;
   if (!msg) return null;
   return (
     <p id={id} className="mt-1 text-sm text-red-700">
-      {msg}
+      {t(msg)}
     </p>
   );
 }

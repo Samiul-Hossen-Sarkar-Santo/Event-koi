@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { CATEGORIES_TAG } from "@/server/cache";
 import { getCurrentUser } from "@/server/auth/session";
 import { createEvent, deleteEvent, updateEvent } from "@/server/services/events";
 import { suggestCategory } from "@/server/services/categories";
@@ -11,6 +12,8 @@ import { getClientIp } from "@/server/security/request";
 import { eventSchema, suggestCategorySchema } from "@/server/validation";
 import { AppError, toActionError, type ActionResult } from "@/server/errors";
 import { formFile, isObjectId, parseForm } from "./helpers";
+import { fetchCoverImage, importFromText, importFromUrl } from "@/server/services/event-import";
+import { isFacebookUrl, type ImportedEvent } from "@/lib/event-import";
 
 async function organizer() {
   const user = await getCurrentUser();
@@ -28,6 +31,7 @@ export async function createEventAction(_prev: ActionResult, formData: FormData)
     const cover = formFile(formData, "cover");
     if (cover) await enforceRateLimit(`upload:user:${user.id}`, ...RATE_LIMITS.uploadPerUser);
     const result = await createEvent(user, input, cover);
+    updateTag(CATEGORIES_TAG); // category counts
     await audit({ actorId: user.id, action: "event.create", summary: `Created "${input.title}" (${result.status})`, targetType: "Event", targetId: result.id, ip: await getClientIp() });
     target = result.status === "published" ? `/events/${result.slug}?created=1` : `/organizer/events?saved=draft`;
   } catch (err) {
@@ -74,6 +78,25 @@ export async function suggestCategoryAction(_prev: ActionResult, formData: FormD
     await suggestCategory(user.id, data.name, data.description);
     refresh();
     return { ok: true, message: "Thanks! An admin will review your suggestion. Meanwhile, choose the closest category or “Other”." };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export type ImportResult = ActionResult<{ event: ImportedEvent; cover: { name: string; type: string; base64: string } | null; via: "facebook" | "link" | "text" }>;
+
+/** Read event details from a link or pasted text, for the organizer to review. Nothing is saved. */
+export async function importEventAction(_prev: ImportResult, formData: FormData): Promise<ImportResult> {
+  try {
+    const user = await organizer();
+    await enforceRateLimit(`event:import:${user.id}`, ...RATE_LIMITS.importPerUser, "You have imported a lot of events this hour. Please try again later.");
+    const url = String(formData.get("url") ?? "").trim();
+    const text = String(formData.get("text") ?? "").trim();
+    if (!url && !text) throw new AppError("Paste a link or the event text first.");
+    if (url.length > 2000 || text.length > 20000) throw new AppError("That is too long to import.");
+    const event = url ? await importFromUrl(url) : importFromText(text);
+    const cover = await fetchCoverImage(event.imageUrl);
+    return { ok: true, data: { event, cover, via: url ? (isFacebookUrl(url) ? "facebook" : "link") : "text" } };
   } catch (err) {
     return toActionError(err);
   }

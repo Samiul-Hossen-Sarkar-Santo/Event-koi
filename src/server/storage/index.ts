@@ -28,7 +28,10 @@ const SIGNATURES: { mime: string; ext: string; test: (b: Buffer) => boolean }[] 
  */
 export async function readImage(file: File, maxBytes: number) {
   if (file.size === 0) throw new AppError("The selected file is empty.");
-  if (file.size > maxBytes) throw new AppError(`Images must be ${Math.round(maxBytes / 1024 / 1024)} MB or smaller.`);
+  if (file.size > maxBytes) {
+    const size = Math.round(maxBytes / 1024 / 1024);
+    throw new AppError(`Images must be ${size} MB or smaller.`);
+  }
   const buffer = Buffer.from(await file.arrayBuffer());
   const sig = SIGNATURES.find((s) => s.test(buffer));
   if (!sig) throw new AppError("Upload a JPG, PNG or WebP image.");

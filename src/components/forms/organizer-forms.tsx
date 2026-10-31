@@ -7,6 +7,7 @@ import { CheckboxField, TextAreaField, TextField } from "@/components/ui/field";
 import { controlClass } from "@/components/ui/styles";
 import { INQUIRY_STATUSES, INQUIRY_STATUS_LABELS, type InquiryStatus } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 
 export function SuggestCategoryForm() {
   return (
@@ -21,11 +22,15 @@ export function SuggestCategoryForm() {
 }
 
 export function DeleteEventForm({ id, title }: { id: string; title: string }) {
+  const { t } = useT();
+  const [before, after] = t("This permanently removes {title}, its questions, sponsorship inquiries and saves. This cannot be undone. To hide it temporarily, unpublish it instead.").split("{title}");
   return (
     <details className="rounded-xl border border-red-200 bg-red-50/50 p-5">
-      <summary className="cursor-pointer font-semibold text-red-700">Delete this event</summary>
+      <summary className="cursor-pointer font-semibold text-red-700">{t("Delete this event")}</summary>
       <p className="mt-2 text-sm text-slate-700">
-        This permanently removes <strong>{title}</strong>, its questions, sponsorship inquiries and saves. This cannot be undone. To hide it temporarily, unpublish it instead.
+        {before}
+        <strong>{title}</strong>
+        {after}
       </p>
       <ActionForm action={deleteEventAction} className="mt-3">
         <input type="hidden" name="id" value={id} />
@@ -75,21 +80,22 @@ export function QuestionToggles({ id, isPublic, archived, answered }: { id: stri
 }
 
 export function InquiryStatusForm({ id, status }: { id: string; status: InquiryStatus }) {
+  const { t } = useT();
   return (
     <ActionForm action={inquiryStatusAction} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
       <label className="sr-only" htmlFor={`status-${id}`}>
-        Status
+        {t("Status")}
       </label>
       <select id={`status-${id}`} name="status" defaultValue={status} className={cn(controlClass, "w-auto border-line py-1.5")}>
         {INQUIRY_STATUSES.map((s) => (
           <option key={s} value={s}>
-            {INQUIRY_STATUS_LABELS[s]}
+            {t(INQUIRY_STATUS_LABELS[s])}
           </option>
         ))}
       </select>
       <label className="flex items-center gap-1.5 text-xs text-slate-600">
-        <input type="checkbox" name="notify" defaultChecked className="size-3.5 accent-brand-700" /> Email the sponsor
+        <input type="checkbox" name="notify" defaultChecked className="size-3.5 accent-brand-700" /> {t("Email the sponsor")}
       </label>
       <SubmitButton size="sm" variant="outline">
         Update

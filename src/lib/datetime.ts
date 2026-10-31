@@ -63,36 +63,86 @@ export function toLocalInputValue(date: Date | string | null | undefined, timeZo
   return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 }
 
-const dateFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" });
-const shortDateFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short" });
-const timeFmt = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+export type DateLang = "en" | "bn";
 
-export const formatDate = (d: Date | string) => dateFmt.format(new Date(d));
-export const formatShortDate = (d: Date | string) => shortDateFmt.format(new Date(d));
-export const formatTime = (d: Date | string) => timeFmt.format(new Date(d));
-export const formatDateTime = (d: Date | string) => `${formatDate(d)}, ${formatTime(d)}`;
+const LOCALE_TAG: Record<DateLang, { date: string; time: string }> = {
+  en: { date: "en-GB", time: "en-US" },
+  bn: { date: "bn-BD", time: "bn-BD" },
+};
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatter(lang: DateLang, kind: "date" | "short" | "time" | "month"): Intl.DateTimeFormat {
+  const key = `${lang}:${kind}`;
+  let f = formatters.get(key);
+  if (!f) {
+    const tags = LOCALE_TAG[lang] ?? LOCALE_TAG.en;
+    const opts: Record<typeof kind, Intl.DateTimeFormatOptions> = {
+      date: { timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" },
+      short: { timeZone: TZ, day: "numeric", month: "short" },
+      time: { timeZone: TZ, hour: "numeric", minute: "2-digit" },
+      month: { timeZone: TZ, month: "short" },
+    };
+    f = new Intl.DateTimeFormat(kind === "time" ? tags.time : tags.date, opts[kind]);
+    formatters.set(key, f);
+  }
+  return f;
+}
+
+/** A valid Date, or null for missing/invalid input (never throws). */
+export function toDate(d: Date | string | null | undefined): Date | null {
+  if (!d) return null;
+  const x = d instanceof Date ? d : new Date(d);
+  return Number.isNaN(x.getTime()) ? null : x;
+}
+
+export const formatDate = (d: Date | string | null | undefined, lang: DateLang = "en") => {
+  const x = toDate(d);
+  return x ? formatter(lang, "date").format(x) : "";
+};
+export const formatShortDate = (d: Date | string | null | undefined, lang: DateLang = "en") => {
+  const x = toDate(d);
+  return x ? formatter(lang, "short").format(x) : "";
+};
+export const formatTime = (d: Date | string | null | undefined, lang: DateLang = "en") => {
+  const x = toDate(d);
+  return x ? formatter(lang, "time").format(x) : "";
+};
+export const formatDateTime = (d: Date | string | null | undefined, lang: DateLang = "en") => {
+  const x = toDate(d);
+  return x ? `${formatDate(x, lang)}, ${formatTime(x, lang)}` : "";
+};
 
 /** "Sat, 8 Nov 2026 · 10:00 AM" or a range when an end time is given. */
-export function formatEventWhen(start: Date | string, end?: Date | string | null): string {
-  const s = new Date(start);
-  if (!end) return `${formatDate(s)} · ${formatTime(s)}`;
-  const e = new Date(end);
+export function formatEventWhen(start: Date | string | null | undefined, end?: Date | string | null, lang: DateLang = "en"): string {
+  const s = toDate(start);
+  if (!s) return "";
+  const e = toDate(end);
+  const to = lang === "bn" ? " থেকে " : " to ";
+  if (!e) return `${formatDate(s, lang)} \u00b7 ${formatTime(s, lang)}`;
   const sameDay = toLocalInputValue(s).slice(0, 10) === toLocalInputValue(e).slice(0, 10);
-  if (sameDay) return `${formatDate(s)} · ${formatTime(s)} to ${formatTime(e)}`;
-  return `${formatDate(s)}, ${formatTime(s)} to ${formatDate(e)}, ${formatTime(e)}`;
+  if (sameDay) return `${formatDate(s, lang)} \u00b7 ${formatTime(s, lang)}${to}${formatTime(e, lang)}`;
+  return `${formatDate(s, lang)}, ${formatTime(s, lang)}${to}${formatDate(e, lang)}, ${formatTime(e, lang)}`;
 }
 
 /** Month abbreviation and day number for date badges. */
-export function dateBadge(d: Date | string) {
-  const p = partsInZone(new Date(d), TZ);
-  const month = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short" }).format(new Date(d));
-  return { month: month.toUpperCase(), day: p.day };
+export function dateBadge(d: Date | string | null | undefined, lang: DateLang = "en") {
+  const x = toDate(d);
+  if (!x) return { month: "", day: "" };
+  const p = partsInZone(x, TZ);
+  const month = formatter(lang, "month").format(x);
+  return { month: lang === "en" ? month.toUpperCase() : month, day: formatNumber(p.day, lang) };
+}
+
+export function formatNumber(n: number, lang: DateLang = "en"): string {
+  return n.toLocaleString(lang === "bn" ? "bn-BD" : "en-US");
 }
 
 /** Human relative time like "in 3 days" / "2 hours ago". */
-export function relativeTime(d: Date | string, now: Date = new Date()): string {
-  const diff = new Date(d).getTime() - now.getTime();
-  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+export function relativeTime(d: Date | string | null | undefined, now: Date = new Date(), lang: DateLang = "en"): string {
+  const x = toDate(d);
+  if (!x) return "";
+  const diff = x.getTime() - now.getTime();
+  const rtf = new Intl.RelativeTimeFormat(lang === "bn" ? "bn-BD" : "en", { numeric: "auto" });
   const abs = Math.abs(diff);
   const minute = 60_000;
   const hour = 60 * minute;

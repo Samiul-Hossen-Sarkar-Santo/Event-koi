@@ -46,7 +46,7 @@ describe("auth", () => {
   it("registers, hashes passwords and rejects duplicates", async () => {
     await registerUser({ name: "Rina", username: "rina", email: "rina@test.dev", password: "abc12345", role: "user", organization: "", digest: false });
     const doc = await User.findOne({ email: "rina@test.dev" }).select("+passwordHash").lean();
-    expect(doc?.passwordHash).toMatch(/^\$2[aby]\$12\$/);
+    expect(doc?.passwordHash).toMatch(/^scrypt\$/);
     expect(doc?.terms.ageConfirmed).toBe(true);
     await expect(registerUser({ name: "R2", username: "rina", email: "other@test.dev", password: "abc12345", role: "user", organization: "", digest: false })).rejects.toMatchObject({
       fieldErrors: { username: expect.any(String) },

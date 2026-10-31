@@ -46,7 +46,8 @@ export async function adminOverview() {
 export async function adminListEvents(opts: { q?: string; status?: string; page?: number }): Promise<Paginated<EventCardDTO>> {
   await connectDB();
   const page = opts.page ?? 1;
-  const filter: QueryFilter<IEvent> = {};
+  // Only well-formed events (older app versions stored events without a slug or start time).
+  const filter: QueryFilter<IEvent> = { slug: { $type: "string" }, startAt: { $type: "date" } };
   if (opts.status && ["draft", "published", "suspended"].includes(opts.status)) filter.status = opts.status as never;
   if (opts.q) filter.title = { $regex: escapeRegex(opts.q), $options: "i" };
   const [docs, total] = await Promise.all([
@@ -173,7 +174,7 @@ export async function setUserStatus(admin: SessionUser, userId: string, status: 
   user.statusUntil = status === "suspended" && days > 0 ? new Date(Date.now() + days * 86400_000) : null;
   await user.save();
   if (status !== "active") await Session.deleteMany({ user: user._id });
-  await sendMail(emails.accountStatus(user.email, user.name, status, reason, user.statusUntil ?? null));
+  await sendMail(emails.accountStatus(user.email, user.name, status, reason, user.statusUntil ?? null, user.locale));
   await audit({ actorId: admin.id, action: `user.${status}`, summary: `Set @${user.username} to ${status}${reason ? `: ${reason}` : ""}`, targetType: "User", targetId: userId, ip });
 }
 
@@ -206,7 +207,7 @@ export async function warnUser(admin: SessionUser, userId: string, reason: strin
   user.warningsCount = (user.warningsCount ?? 0) + 1;
   await user.save();
   await notify(user._id, { kind: "moderation", title: "You received a warning", body: reason, link: "/guidelines" });
-  await sendMail(emails.warning(user.email, user.name, reason));
+  await sendMail(emails.warning(user.email, user.name, reason, user.locale));
   await audit({ actorId: admin.id, action: "user.warn", summary: `Warned @${user.username}: ${reason}`, targetType: "User", targetId: userId, ip });
 }
 
@@ -308,7 +309,7 @@ export async function decideAppeal(admin: SessionUser, appealId: string, approve
       user.statusUntil = null;
       await user.save();
     }
-    await sendMail(emails.appealDecision(user.email, user.name, approve, response));
+    await sendMail(emails.appealDecision(user.email, user.name, approve, response, user.locale));
   }
   await audit({ actorId: admin.id, action: approve ? "appeal.approve" : "appeal.reject", summary: `${approve ? "Approved" : "Rejected"} appeal from ${appeal.email}`, targetType: "Appeal", targetId: appealId, ip });
 }
@@ -326,12 +327,12 @@ export async function broadcast(
   if (data.audience === "organizers") filter.role = "organizer";
   let sent = 0;
   let emailed = 0;
-  const cursor = User.find(filter).select("_id email emailPrefs").lean().cursor({ batchSize: 500 });
+  const cursor = User.find(filter).select("_id email emailPrefs locale").lean().cursor({ batchSize: 500 });
   let batch: { user: Types.ObjectId; kind: "announcement"; title: string; body: string; link?: string }[] = [];
-  const emailQueue: string[] = [];
+  const emailQueue: { to: string; lang: "en" | "bn" }[] = [];
   for await (const u of cursor) {
     batch.push({ user: u._id, kind: "announcement", title: data.title, body: data.body, link: data.link || undefined });
-    if (data.sendEmail && u.emailPrefs?.digest) emailQueue.push(u.email);
+    if (data.sendEmail && u.emailPrefs?.digest) emailQueue.push({ to: u.email, lang: u.locale ?? "en" });
     if (batch.length >= 500) {
       await Notification.insertMany(batch, { ordered: false });
       sent += batch.length;
@@ -343,8 +344,8 @@ export async function broadcast(
     sent += batch.length;
   }
   // Emails go only to people who opted in to updates. Free SMTP plans have daily caps, so we cap per broadcast.
-  for (const to of emailQueue.slice(0, 250)) {
-    if (await sendMail(emails.announcement(to, data.title, data.body, data.link || null))) emailed++;
+  for (const r of emailQueue.slice(0, 250)) {
+    if (await sendMail(emails.announcement(r.to, data.title, data.body, data.link || null, r.lang))) emailed++;
   }
   await audit({ actorId: admin.id, action: "broadcast", summary: `Announcement "${data.title}" to ${data.audience} (${sent} notified, ${emailed} emailed)`, ip });
   return { sent, emailed, skippedEmails: Math.max(0, emailQueue.length - 250) };

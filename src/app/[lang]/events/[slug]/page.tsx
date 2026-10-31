@@ -1,0 +1,483 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { after, connection } from "next/server";
+import { Suspense } from "react";
+import {
+  CalendarDays,
+  CalendarPlus,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  Globe,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  Ticket,
+  Trophy,
+  Users,
+  Wifi,
+} from "lucide-react";
+import { Alert, Avatar, Badge, Card, Container, RichText, Skeleton } from "@/components/ui/misc";
+import { ButtonLink } from "@/components/ui/button";
+import { EventCover, EventGrid } from "@/components/events/event-card";
+import { CategoryIcon } from "@/components/events/category-icon";
+import { FavoriteButton, ReportForm, ShareButtons } from "@/components/events/event-actions";
+import { AskQuestionForm, SponsorInquiryForm } from "@/components/events/event-forms";
+import { getCurrentUser } from "@/server/auth/session";
+import { getEventBySlug, getPublishedEventMeta, listUpcoming, recordView } from "@/server/services/events";
+import { getCategoryMap } from "@/server/services/categories";
+import { isFavorite, listPublicQuestions } from "@/server/services/engagement";
+import { hitRateLimit, RATE_LIMITS } from "@/server/security/rate-limit";
+import { getClientIp } from "@/server/security/request";
+import { publicSettings } from "@/server/env";
+import { formatDateTime, formatEventWhen, relativeTime } from "@/lib/datetime";
+import { SPONSOR_TIER_LABELS, EVENT_MODE_LABELS } from "@/lib/constants";
+import { imageUrl, truncate } from "@/lib/utils";
+import type { CategoryDTO, EventDetailDTO } from "@/lib/types";
+import { getT } from "@/i18n/server";
+
+export async function generateMetadata({ params }: PageProps<"/[lang]/events/[slug]">): Promise<Metadata> {
+  await connection();
+  const [{ slug }, { t, lang }] = await Promise.all([params, getT()]);
+  const e = await getPublishedEventMeta(slug);
+  if (!e) return { title: t("Event not found"), robots: { index: false } };
+  const where = e.mode === "online" ? t("Online") : [e.venue, e.city].filter(Boolean).join(", ");
+  const description = truncate(`${formatEventWhen(e.startAt, undefined, lang)} · ${where}. ${e.summary}`, 200);
+  const image = imageUrl(e.coverImage?.url, { w: 1200, h: 630 });
+  return {
+    title: e.title,
+    description,
+    alternates: { canonical: `/events/${e.slug}` },
+    openGraph: {
+      type: "website",
+      title: e.title,
+      description,
+      url: `/events/${e.slug}`,
+      images: image ? [{ url: image, width: 1200, height: 630, alt: e.title }] : undefined,
+    },
+    twitter: { card: image ? "summary_large_image" : "summary", title: e.title, description, images: image ? [image] : undefined },
+  };
+}
+
+export default function EventPage({ params, searchParams }: PageProps<"/[lang]/events/[slug]">) {
+  return (
+    <Suspense fallback={<EventSkeleton />}>
+      <EventContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+function EventSkeleton() {
+  return (
+    <Container className="py-8">
+      <Skeleton className="h-4 w-48" />
+      <Skeleton className="mt-6 h-64 w-full rounded-2xl" />
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-3">
+          <Skeleton className="h-8 w-3/4" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-5/6" />
+        </div>
+        <Skeleton className="h-72 w-full rounded-xl" />
+      </div>
+    </Container>
+  );
+}
+
+async function EventContent({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: PageProps<"/[lang]/events/[slug]">["searchParams"] }) {
+  const { t, lang } = await getT();
+  await connection();
+  const [{ slug }, sp, viewer] = await Promise.all([params, searchParams, getCurrentUser()]);
+  const found = await getEventBySlug(slug, viewer);
+  if (!found) notFound();
+  const { event, canManage } = found;
+  const now = new Date();
+  const isOwner = viewer?.id === event.organizer.id;
+
+  const [categories, questions, saved, similar] = await Promise.all([
+    getCategoryMap(),
+    listPublicQuestions(event.id),
+    viewer ? isFavorite(viewer.id, event.id) : Promise.resolve(false),
+    listUpcoming({ limit: 3, category: event.category, excludeId: event.id }),
+  ]);
+  const category = categories.get(event.category);
+  const { appUrl } = publicSettings();
+  const pageUrl = `${appUrl}/events/${event.slug}`;
+  const returnTo = `/events/${event.slug}`;
+
+  if (event.status === "published" && !isOwner) {
+    const ip = await getClientIp();
+    after(async () => {
+      const r = await hitRateLimit(`view:${ip}:${event.id}`, ...RATE_LIMITS.viewPerIpEvent);
+      if (r.ok) await recordView(event.id);
+    });
+  }
+
+  const ended = (event.endAt ?? event.startAt) < now;
+  const closed = Boolean(event.registrationDeadline && event.registrationDeadline < now);
+
+  return (
+    <>
+      <JsonLd event={event} url={pageUrl} />
+      <Container className="py-8">
+        <nav aria-label={t("Breadcrumb")} className="mb-4 flex flex-wrap items-center gap-1 text-sm text-slate-500">
+          <Link href="/events" className="hover:text-brand-700">
+            {t("Events")}</Link>
+          <ChevronRight className="size-3.5" aria-hidden />
+          {category && (
+            <>
+              <Link href={`/events?category=${category.slug}`} className="hover:text-brand-700">
+                {t(category.name)}
+              </Link>
+              <ChevronRight className="size-3.5" aria-hidden />
+            </>
+          )}
+          <span className="truncate text-slate-700">{event.title}</span>
+        </nav>
+
+        <div className="space-y-3">
+          {sp.created === "1" && <Alert kind="success" title="Your event is live!">Share the link below so people can find it.</Alert>}
+          {sp.updated === "1" && <Alert kind="success">Changes saved.</Alert>}
+          {event.status === "draft" && canManage && <Alert kind="warning" title="Draft">Only you can see this page. Publish it from the edit page when you are ready.</Alert>}
+          {event.status === "suspended" && canManage && (
+            <Alert kind="error" title="This event is suspended by moderators and hidden from the public.">
+              {event.moderationReason ? `${t("Reason: {reason}.", { reason: event.moderationReason })} ` : ""}{t("Edit the event to fix the problem, then contact us to request a review.")}</Alert>
+          )}
+        </div>
+
+        <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-surface">
+          <EventCover event={event} category={category} className="h-56 sm:h-80" />
+        </div>
+
+        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              {category && (
+                <Badge tone="brand">
+                  <CategoryIcon icon={category.icon} className="size-3" /> {t(category.name)}
+                </Badge>
+              )}
+              <Badge tone={event.mode === "in_person" ? "slate" : "blue"}>{t(EVENT_MODE_LABELS[event.mode])}</Badge>
+              {ended && <Badge>Ended</Badge>}
+            </div>
+            <h1 className="mt-3 text-3xl font-extrabold text-ink sm:text-4xl">{event.title}</h1>
+            <p className="mt-3 text-lg text-slate-600">{event.summary}</p>
+
+            <Link href={event.organizer.username ? `/o/${event.organizer.username}` : "#"} className="mt-5 inline-flex items-center gap-3 rounded-lg pr-3 hover:bg-slate-50">
+              <Avatar name={event.organizer.organization || event.organizer.name} url={event.organizer.avatarUrl} size={40} />
+              <span className="text-sm">
+                <span className="block text-slate-500">{t("Organized by")}</span>
+                <span className="font-semibold text-ink">{event.organizer.organization || event.organizer.name}</span>
+              </span>
+            </Link>
+
+            <Section title="About this event">
+              <RichText text={event.description} />
+            </Section>
+
+            {(event.eligibility || event.teamSize) && (
+              <Section title="Who can join">
+                <dl className="grid gap-4 sm:grid-cols-2">
+                  {event.eligibility && <Fact icon={<Users className="size-4" />} label="Eligibility" value={event.eligibility} />}
+                  {event.teamSize && <Fact icon={<Users className="size-4" />} label="Team size" value={event.teamSize} />}
+                </dl>
+              </Section>
+            )}
+
+            {event.prizes && (
+              <Section title="Prizes" icon={<Trophy className="size-5 text-amber-500" />}>
+                <RichText text={event.prizes} />
+              </Section>
+            )}
+            {event.schedule && (
+              <Section title="Schedule">
+                <RichText text={event.schedule} />
+              </Section>
+            )}
+            {event.rules && (
+              <Section title="Rules">
+                <RichText text={event.rules} />
+              </Section>
+            )}
+
+            {event.speakers.length > 0 && (
+              <Section title="Speakers and judges">
+                <ul className="grid gap-3 sm:grid-cols-2">
+                  {event.speakers.map((s, i) => (
+                    <li key={i} className="flex items-center gap-3 rounded-lg border border-line bg-surface p-3">
+                      <Avatar name={s.name} size={40} />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-ink">{s.name}</p>
+                        {s.title && <p className="truncate text-sm text-slate-600">{s.title}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+
+            {event.faqs.length > 0 && (
+              <Section title="Frequently asked questions">
+                <div className="divide-y divide-line rounded-xl border border-line bg-surface">
+                  {event.faqs.map((f, i) => (
+                    <details key={i} className="group p-4">
+                      <summary className="cursor-pointer list-none font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                        <span className="mr-2 inline-block text-brand-700 transition group-open:rotate-90">›</span>
+                        {f.question}
+                      </summary>
+                      <p className="mt-2 whitespace-pre-line pl-5 text-slate-700">{f.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              </Section>
+            )}
+
+            <Section title="Questions and answers">
+              {questions.length > 0 && (
+                <ul className="mb-6 space-y-4">
+                  {questions.map((q) => (
+                    <li key={q.id} className="rounded-xl border border-line bg-surface p-4">
+                      <p className="font-semibold text-ink">{q.question}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {t("Asked by")}{" "}{q.askerName}
+                        {q.answeredAt ? ` · ${t("answered {time}", { time: relativeTime(q.answeredAt, now, lang) })}` : ""}
+                      </p>
+                      <p className="mt-3 whitespace-pre-line border-l-2 border-brand-300 pl-3 text-slate-700">{q.answer}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <AskQuestionForm eventId={event.id} signedIn={Boolean(viewer)} verified={Boolean(viewer?.emailVerified)} isOwner={isOwner} returnTo={returnTo} />
+            </Section>
+
+            {event.sponsors.length > 0 && (
+              <Section title="Sponsors and partners">
+                <ul className="flex flex-wrap gap-2">
+                  {event.sponsors.map((s, i) => (
+                    <li key={i}>
+                      {s.website ? (
+                        <a href={s.website} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium hover:border-brand-300">
+                          {s.name} <span className="text-xs text-slate-500">{t(SPONSOR_TIER_LABELS[s.tier])}</span>
+                        </a>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium">
+                          {s.name} <span className="text-xs text-slate-500">{t(SPONSOR_TIER_LABELS[s.tier])}</span>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+
+            {!isOwner && event.status === "published" && !ended && (
+              <Section title="Want to sponsor this event?">
+                <details className="rounded-xl border border-line bg-surface p-4">
+                  <summary className="cursor-pointer font-semibold text-brand-700">{t("Send a sponsorship inquiry to the organizers")}</summary>
+                  <div className="relative mt-4">
+                    <SponsorInquiryForm eventId={event.id} />
+                  </div>
+                </details>
+              </Section>
+            )}
+
+            {!isOwner && (
+              <div className="mt-10 border-t border-line pt-4">
+                <ReportForm targetType="event" targetId={event.id} signedIn={Boolean(viewer)} returnTo={returnTo} label="Report this event" />
+              </div>
+            )}
+          </div>
+
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <Card className="p-5">
+              <ul className="space-y-4 text-sm">
+                <li className="flex gap-3">
+                  <CalendarDays className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden />
+                  <div>
+                    <p className="font-semibold text-ink">{formatEventWhen(event.startAt, event.endAt, lang)}</p>
+                    <p className="text-slate-500">{t("Bangladesh time (GMT+6)")}</p>
+                  </div>
+                </li>
+                {event.registrationDeadline && (
+                  <li className="flex gap-3">
+                    <Clock className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden />
+                    <div>
+                      <p className="font-semibold text-ink">{closed ? t("Registration closed") : t("Registration deadline")}</p>
+                      <p className="text-slate-600">
+                        {formatDateTime(event.registrationDeadline, lang)}
+                        {!closed && <span className="text-slate-500"> ({relativeTime(event.registrationDeadline, now, lang)})</span>}
+                      </p>
+                    </div>
+                  </li>
+                )}
+                <li className="flex gap-3">
+                  {event.mode === "online" ? <Wifi className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden /> : <MapPin className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden />}
+                  <div>
+                    <p className="font-semibold text-ink">{event.mode === "online" ? t("Online event") : event.venue}</p>
+                    {event.mode !== "online" && event.city && <p className="text-slate-600">{event.city}</p>}
+                    {event.mode === "hybrid" && <p className="text-slate-500">{t("Also online")}</p>}
+                    {event.mode !== "online" && event.venue && (
+                      <a
+                        className="text-brand-700 hover:underline"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([event.venue, event.city].filter(Boolean).join(", "))}`}
+                      >
+                        {t("Open in Maps")}</a>
+                    )}
+                  </div>
+                </li>
+                {event.fee && (
+                  <li className="flex gap-3">
+                    <Ticket className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden />
+                    <div>
+                      <p className="font-semibold text-ink">{event.fee}</p>
+                      <p className="text-slate-500">{t("Registration fee")}</p>
+                    </div>
+                  </li>
+                )}
+              </ul>
+
+              <div className="mt-5 space-y-2">
+                {event.registrationUrl && !ended && !closed && event.status === "published" ? (
+                  <a href={`/go/${event.id}`} target="_blank" rel="noopener" className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary font-semibold text-white hover:bg-primary-hover">
+                    {t("Register now")}{" "}<ExternalLink className="size-4" aria-hidden />
+                  </a>
+                ) : (
+                  <p className="rounded-lg bg-slate-100 px-3 py-3 text-center text-sm font-medium text-slate-600">
+                    {ended ? t("This event has ended") : closed ? t("Registration is closed") : t("Registration details coming soon")}
+                  </p>
+                )}
+                {event.registrationUrl && !ended && !closed && (
+                  <p className="text-center text-xs text-slate-500">{t("Registration is handled by the organizer on their own site.")}</p>
+                )}
+                <div className="flex gap-2 pt-1">
+                  <FavoriteButton eventId={event.id} initial={saved} signedIn={Boolean(viewer)} returnTo={returnTo} />
+                  {!ended && (
+                    <a href={`/events/${event.slug}/calendar`} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-slate-50">
+                      <CalendarPlus className="size-4" aria-hidden /> {t("Add to calendar")}</a>
+                  )}
+                </div>
+                {canManage && (
+                  <ButtonLink href={`/organizer/events/${event.id}/edit`} variant="dark" className="w-full">
+                    <Pencil className="size-4" aria-hidden /> {t("Edit event")}</ButtonLink>
+                )}
+              </div>
+
+              {(event.contact.email || event.contact.phone || event.contact.website || event.contact.facebook) && (
+                <div className="mt-5 border-t border-line pt-4">
+                  <p className="mb-2 text-sm font-semibold text-ink">{t("Contact the organizers")}</p>
+                  <ul className="space-y-1.5 text-sm">
+                    {event.contact.email && (
+                      <li className="flex items-center gap-2">
+                        <Mail className="size-4 text-slate-400" aria-hidden />
+                        <a href={`mailto:${event.contact.email}`} className="truncate text-brand-700 hover:underline">
+                          {event.contact.email}
+                        </a>
+                      </li>
+                    )}
+                    {event.contact.phone && (
+                      <li className="flex items-center gap-2">
+                        <Phone className="size-4 text-slate-400" aria-hidden />
+                        <a href={`tel:${event.contact.phone.replace(/[^\d+]/g, "")}`} className="text-brand-700 hover:underline">
+                          {event.contact.phone}
+                        </a>
+                      </li>
+                    )}
+                    {event.contact.website && (
+                      <li className="flex items-center gap-2">
+                        <Globe className="size-4 text-slate-400" aria-hidden />
+                        <a href={event.contact.website} target="_blank" rel="noopener noreferrer nofollow" className="truncate text-brand-700 hover:underline">
+                          {t("Website")}</a>
+                      </li>
+                    )}
+                    {event.contact.facebook && (
+                      <li className="flex items-center gap-2">
+                        <Globe className="size-4 text-slate-400" aria-hidden />
+                        <a href={event.contact.facebook} target="_blank" rel="noopener noreferrer nofollow" className="truncate text-brand-700 hover:underline">
+                          {t("Facebook page")}</a>
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              )}
+              <div className="mt-5 border-t border-line pt-4">
+                <p className="mb-2 text-sm font-semibold text-ink">{t("Share")}</p>
+                <ShareButtons url={pageUrl} title={event.title} />
+              </div>
+            </Card>
+            <p className="mt-3 px-1 text-xs leading-relaxed text-slate-500">
+              {t("Event Koi lists this event on behalf of its organizer and does not run it. Check details with the organizer before paying any fee.")}{" "}<Link href="/disclaimer" className="underline">{t("Learn more")}</Link>
+            </p>
+          </aside>
+        </div>
+
+        {similar.length > 0 && (
+          <section className="mt-16">
+            <h2 className="mb-5 text-xl font-bold text-ink">{category ? t("More {category} you might like", { category: lang === "en" ? category.name.toLowerCase() : t(category.name) }) : t("More events you might like")}</h2>
+            <EventGrid events={similar} categories={categories as Map<string, CategoryDTO>} now={now} />
+          </section>
+        )}
+      </Container>
+    </>
+  );
+}
+
+async function Section({ title, icon, children }: { title: string; icon?: React.ReactNode; children: React.ReactNode }) {
+  const { t } = await getT();
+  return (
+    <section className="mt-10">
+      <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+        {icon}
+        {t(title)}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+async function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  const { t } = await getT();
+  return (
+    <div className="rounded-lg border border-line bg-surface p-3">
+      <dt className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">
+        {icon}
+        {t(label)}
+      </dt>
+      <dd className="mt-1 text-slate-800">{value}</dd>
+    </div>
+  );
+}
+
+/** schema.org Event structured data for search engines. */
+function JsonLd({ event, url }: { event: EventDetailDTO; url: string }) {
+  if (event.status !== "published") return null;
+  const attendance =
+    event.mode === "online"
+      ? "https://schema.org/OnlineEventAttendanceMode"
+      : event.mode === "hybrid"
+        ? "https://schema.org/MixedEventAttendanceMode"
+        : "https://schema.org/OfflineEventAttendanceMode";
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: event.title,
+    description: event.summary,
+    startDate: event.startAt.toISOString(),
+    endDate: (event.endAt ?? event.startAt).toISOString(),
+    eventAttendanceMode: attendance,
+    eventStatus: "https://schema.org/EventScheduled",
+    url,
+    image: event.coverUrl ? [event.coverUrl] : undefined,
+    location:
+      event.mode === "online"
+        ? { "@type": "VirtualLocation", url }
+        : { "@type": "Place", name: event.venue, address: { "@type": "PostalAddress", addressLocality: event.city || undefined, addressCountry: "BD" } },
+    organizer: { "@type": "Organization", name: event.organizer.organization || event.organizer.name },
+  };
+  // Escape "<" so user content can never close the script tag.
+  const json = JSON.stringify(data).replace(/</g, "\\u003c");
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
+}

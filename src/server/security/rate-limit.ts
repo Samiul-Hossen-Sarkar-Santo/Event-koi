@@ -31,7 +31,7 @@ export async function enforceRateLimit(key: string, limit: number, windowSeconds
   const r = await hitRateLimit(key, limit, windowSeconds);
   if (!r.ok) {
     const mins = Math.max(1, Math.ceil(r.retryAfterSeconds / 60));
-    throw new AppError(message ?? `Too many attempts. Please try again in ${mins} minute${mins === 1 ? "" : "s"}.`, "RATE_LIMITED");
+    throw new AppError(message ?? (mins === 1 ? "Too many attempts. Please try again in 1 minute." : `Too many attempts. Please try again in ${mins} minutes.`), "RATE_LIMITED");
   }
 }
 
@@ -53,4 +53,5 @@ export const RATE_LIMITS = {
   viewPerIpEvent: [1, 30 * 60],
   clickPerIpEvent: [3, 60 * 60],
   contactPerIp: [5, 60 * 60],
+  importPerUser: [20, 60 * 60],
 } as const satisfies Record<string, readonly [number, number]>;

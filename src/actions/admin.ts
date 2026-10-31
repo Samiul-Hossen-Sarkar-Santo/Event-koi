@@ -1,6 +1,7 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { CATEGORIES_TAG } from "@/server/cache";
 import { z } from "zod";
 import { getCurrentUser } from "@/server/auth/session";
 import {
@@ -30,6 +31,8 @@ import {
 } from "@/server/validation";
 import { AppError, toActionError, type ActionResult } from "@/server/errors";
 import { isObjectId, parseForm } from "./helpers";
+import { getRequestLang } from "@/i18n/server";
+import { translate } from "@/i18n/translate";
 
 async function admin() {
   const user = await getCurrentUser();
@@ -140,6 +143,7 @@ export async function saveCategoryAction(_p: ActionResult, fd: FormData) {
     const data = parseForm(categorySchema, fd);
     const id = fd.get("id");
     const saved = await saveCategory(isObjectId(id) ? id : null, data);
+    updateTag(CATEGORIES_TAG);
     await audit({ actorId: user.id, action: "category.save", summary: `Saved category "${saved.name}"`, targetType: "Category", targetId: String(saved._id), ip });
     return "Category saved.";
   });
@@ -150,6 +154,7 @@ export async function moderateCategoryAction(_p: ActionResult, fd: FormData) {
     const { user, ip } = await admin();
     const approve = fd.get("approve") === "1";
     const cat = await moderateCategory(idFrom(fd), approve);
+    updateTag(CATEGORIES_TAG);
     await audit({ actorId: user.id, action: approve ? "category.approve" : "category.reject", summary: `${approve ? "Approved" : "Rejected"} category "${cat.name}"`, targetType: "Category", targetId: String(cat._id), ip });
     return approve ? "Category approved." : "Category rejected.";
   });
@@ -160,6 +165,10 @@ export async function broadcastAction(_p: ActionResult, fd: FormData) {
     const { user, ip } = await admin();
     const data = parseForm(broadcastSchema, fd);
     const r = await broadcast(user, data, ip);
-    return `Sent to ${r.sent} people${data.sendEmail ? `, emailed ${r.emailed}` : ""}${r.skippedEmails ? ` (${r.skippedEmails} emails skipped to stay under the daily email limit)` : ""}.`;
+    const lang = await getRequestLang();
+    const parts = [translate(lang, "Sent to {count} people.", { count: r.sent })];
+    if (data.sendEmail) parts.push(translate(lang, "Emailed {count}.", { count: r.emailed }));
+    if (r.skippedEmails) parts.push(translate(lang, "{count} emails were skipped to stay under the daily email limit.", { count: r.skippedEmails }));
+    return parts.join(" ");
   });
 }

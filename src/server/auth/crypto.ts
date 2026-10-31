@@ -1,20 +1,46 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import bcrypt from "bcryptjs";
 
-const BCRYPT_ROUNDS = 12;
+/**
+ * Passwords are hashed with scrypt (built into Node.js, native and memory-hard).
+ * It is several times faster to compute than pure-JavaScript bcrypt at a similar
+ * security level, which keeps sign-in and sign-up snappy. Older bcrypt hashes
+ * ("$2a$/$2b$...") still verify, so existing accounts keep working.
+ */
+const SCRYPT = { N: 1 << 15, r: 8, p: 1, keylen: 64 } as const;
+const MAXMEM = 128 * SCRYPT.N * SCRYPT.r * 2;
 
-export function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, BCRYPT_ROUNDS);
+function scrypt(password: string, salt: Buffer, keylen: number, opts: ScryptOptions): Promise<Buffer> {
+  return new Promise((resolve, reject) => scryptCb(password, salt, keylen, opts, (err, key) => (err ? reject(err) : resolve(key))));
 }
 
-export function verifyPassword(password: string, hash: string): Promise<boolean> {
-  return bcrypt.compare(password, hash);
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  const key = await scrypt(password.normalize("NFKC"), salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: MAXMEM });
+  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString("base64")}$${key.toString("base64")}`;
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  if (stored.startsWith("scrypt$")) {
+    const [, n, r, p, saltB64, keyB64] = stored.split("$");
+    const expected = Buffer.from(keyB64, "base64");
+    const N = Number(n);
+    const key = await scrypt(password.normalize("NFKC"), Buffer.from(saltB64, "base64"), expected.length, {
+      N,
+      r: Number(r),
+      p: Number(p),
+      maxmem: 128 * N * Number(r) * 2,
+    });
+    return key.length === expected.length && timingSafeEqual(key, expected);
+  }
+  if (stored.startsWith("$2")) return bcrypt.compare(password, stored);
+  return false;
 }
 
 let dummyHash: Promise<string> | null = null;
-/** A real bcrypt hash used to keep login timing similar when the email does not exist. */
+/** A real hash used to keep login timing similar when the email does not exist. */
 export function getDummyHash(): Promise<string> {
-  if (!dummyHash) dummyHash = bcrypt.hash("timing-equalizer-not-a-password", BCRYPT_ROUNDS);
+  if (!dummyHash) dummyHash = hashPassword("timing-equalizer-not-a-password");
   return dummyHash;
 }
 

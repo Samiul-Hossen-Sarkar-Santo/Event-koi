@@ -73,6 +73,7 @@ The admin password is printed once. Sign in at `/login` and change it right away
 - UptimeRobot: HTTP monitor on `https://yourdomain.com/api/health`, alert to your email.
 - Vercel/Render dashboards show logs. Errors from server actions are logged with `[action]`; email failures with `[email]`.
 - Optional: set `CF_ANALYTICS_TOKEN` for cookie-free Cloudflare Web Analytics.
+- Optional: set `BRIGHTDATA_API_TOKEN` so organizers can import public Facebook events by link. Without it, the importer still reads other websites (schema.org data and link previews) and pasted event text. Facebook links then show a friendly message asking for the text instead.
 
 ## 8. Backups
 

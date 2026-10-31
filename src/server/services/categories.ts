@@ -5,6 +5,7 @@ import { Category } from "../models/misc";
 import { Event } from "../models/event";
 import { AppError } from "../errors";
 import { toCategory } from "./mappers";
+import { cacheFor, CATEGORIES_TAG } from "../cache";
 import { slugify } from "@/lib/utils";
 import type { CategoryDTO } from "@/lib/types";
 import type { CategoryIcon } from "@/lib/constants";
@@ -28,6 +29,9 @@ export const DEFAULT_CATEGORIES: { slug: string; name: string; description: stri
   { slug: "other", name: "Other", description: "Everything else", icon: "calendar", color: "#6b7280" },
 ];
 
+/** Ignore malformed documents (for example left over from an older version of the app). */
+const VALID = { slug: { $type: "string" as const, $gt: "" } };
+
 export async function ensureDefaultCategories() {
   await connectDB();
   const ops = DEFAULT_CATEGORIES.map((c, i) => ({
@@ -42,9 +46,11 @@ export async function ensureDefaultCategories() {
 
 /** Active categories for menus and filters, with counts of upcoming published events. */
 export async function listActiveCategories(): Promise<CategoryDTO[]> {
+  "use cache";
+  cacheFor(CATEGORIES_TAG);
   await connectDB();
   const [cats, counts] = await Promise.all([
-    Category.find({ status: "approved", isActive: true }).sort({ sortOrder: 1, name: 1 }).lean(),
+    Category.find({ status: "approved", isActive: true, ...VALID }).sort({ sortOrder: 1, name: 1 }).lean(),
     Event.aggregate<{ _id: string; n: number }>([
       { $match: { status: "published", startAt: { $gte: new Date() } } },
       { $group: { _id: "$category", n: { $sum: 1 } } },
@@ -55,9 +61,15 @@ export async function listActiveCategories(): Promise<CategoryDTO[]> {
 }
 
 export async function getCategoryMap(): Promise<Map<string, CategoryDTO>> {
+  return new Map((await listAllCategoriesCached()).map((c) => [c.slug, c]));
+}
+
+async function listAllCategoriesCached(): Promise<CategoryDTO[]> {
+  "use cache";
+  cacheFor(CATEGORIES_TAG);
   await connectDB();
-  const cats = await Category.find({}).lean();
-  return new Map(cats.map((c) => [c.slug, toCategory(c)]));
+  const cats = await Category.find(VALID).lean();
+  return cats.map((c) => toCategory(c));
 }
 
 export async function isSelectableCategory(slug: string): Promise<boolean> {
@@ -68,7 +80,7 @@ export async function isSelectableCategory(slug: string): Promise<boolean> {
 export async function listAllCategories(): Promise<CategoryDTO[]> {
   await connectDB();
   const [cats, counts] = await Promise.all([
-    Category.find({}).sort({ status: 1, sortOrder: 1, name: 1 }).lean(),
+    Category.find(VALID).sort({ status: 1, sortOrder: 1, name: 1 }).lean(),
     Event.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$category", n: { $sum: 1 } } }]),
   ]);
   const map = new Map(counts.map((c) => [c._id, c.n]));

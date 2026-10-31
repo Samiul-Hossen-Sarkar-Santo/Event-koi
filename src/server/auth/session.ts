@@ -22,11 +22,16 @@ function sessionTtlMs(role: Role) {
   return role === "admin" ? ADMIN_SESSION_HOURS * 3600_000 : USER_SESSION_DAYS * 86400_000;
 }
 
-/** Create a session for the user and set the cookie. Call only from Server Actions or Route Handlers. */
-export async function createSession(user: Pick<IUser, "_id" | "role">, meta: { ip?: string; userAgent?: string }) {
+/**
+ * Create a session for the user and set the cookie. Call only from Server Actions or Route Handlers.
+ * With `remember: false` the cookie lasts until the browser is closed (and at most one day).
+ */
+export async function createSession(user: Pick<IUser, "_id" | "role">, meta: { ip?: string; userAgent?: string }, opts: { remember?: boolean } = {}) {
   await connectDB();
+  const remember = opts.remember ?? true;
   const token = randomToken(32);
-  const expiresAt = new Date(Date.now() + sessionTtlMs(user.role));
+  const ttl = remember ? sessionTtlMs(user.role) : Math.min(sessionTtlMs(user.role), 86400_000);
+  const expiresAt = new Date(Date.now() + ttl);
   await Session.create({ user: user._id, tokenHash: sha256(token), expiresAt, ip: meta.ip, userAgent: meta.userAgent });
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
@@ -34,7 +39,7 @@ export async function createSession(user: Pick<IUser, "_id" | "role">, meta: { i
     secure: isProd,
     sameSite: "lax",
     path: "/",
-    expires: expiresAt,
+    ...(remember ? { expires: expiresAt } : {}),
   });
 }
 

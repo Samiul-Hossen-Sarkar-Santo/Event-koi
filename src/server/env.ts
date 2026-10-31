@@ -28,6 +28,8 @@ const schema = z.object({
 
   TRUSTED_IP_HEADER: z.string().optional(),
   CF_ANALYTICS_TOKEN: z.string().optional(),
+  /** Optional. Lets organizers import public Facebook events (Bright Data "Facebook events" scraper). */
+  BRIGHTDATA_API_TOKEN: z.string().optional(),
 });
 
 export type Env = z.infer<typeof schema>;

@@ -1,30 +1,54 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, Plus, Trash2 } from "lucide-react";
 import { createEventAction, updateEventAction } from "@/actions/events";
 import { ActionForm, SubmitButton, useFormState } from "@/components/ui/action-form";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "@/components/ui/field";
 import { controlClass } from "@/components/ui/styles";
-import { EVENT_MODE_LABELS, EVENT_MODES, LIMITS, SPONSOR_TIERS, type SponsorTier } from "@/lib/constants";
+import { EVENT_MODE_LABELS, EVENT_MODES, LIMITS, SPONSOR_TIER_LABELS, SPONSOR_TIERS, type SponsorTier } from "@/lib/constants";
 import { toLocalInputValue } from "@/lib/datetime";
 import type { CategoryDTO, EventDetailDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useT } from "@/i18n/client";
 
 type Speaker = { name: string; title: string };
 type Sponsor = { name: string; website: string; tier: SponsorTier };
 type Faq = { question: string; answer: string };
 
-export function EventForm({ categories, event }: { categories: CategoryDTO[]; event?: EventDetailDTO }) {
+/** Values to start a new event from, for example details imported from a Facebook event. */
+export type EventPrefill = Partial<Omit<EventDetailDTO, "contact" | "id" | "status" | "coverUrl">> & {
+  contact?: Partial<EventDetailDTO["contact"]>;
+};
+
+export function EventForm({ categories, event, prefill, coverFile }: { categories: CategoryDTO[]; event?: EventDetailDTO; prefill?: EventPrefill; coverFile?: File | null }) {
   const isEdit = Boolean(event);
-  const [mode, setMode] = useState(event?.mode ?? "in_person");
-  const [speakers, setSpeakers] = useState<Speaker[]>(event?.speakers ?? []);
-  const [sponsors, setSponsors] = useState<Sponsor[]>(event?.sponsors ?? []);
-  const [faqs, setFaqs] = useState<Faq[]>(event?.faqs ?? []);
+  const { t } = useT();
+  const d: EventPrefill = event ?? prefill ?? {};
+  const [mode, setMode] = useState(d.mode ?? "in_person");
+  const [speakers, setSpeakers] = useState<Speaker[]>(d.speakers ?? []);
+  const [sponsors, setSponsors] = useState<Sponsor[]>(d.sponsors ?? []);
+  const [faqs, setFaqs] = useState<Faq[]>(d.faqs ?? []);
   const [preview, setPreview] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const importedPreview = useMemo(() => (coverFile ? URL.createObjectURL(coverFile) : null), [coverFile]);
+  // An imported cover arrives as a File; put it into the real file input so it uploads with the form.
+  useEffect(() => {
+    if (!coverFile || !fileRef.current) return;
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(coverFile);
+      fileRef.current.files = dt.files;
+    } catch {
+      /* very old browsers: the organizer can still choose the image by hand */
+    }
+  }, [coverFile]);
+  useEffect(() => () => {
+    if (importedPreview) URL.revokeObjectURL(importedPreview);
+  }, [importedPreview]);
   const [removeCover, setRemoveCover] = useState(false);
-  const currentCover = removeCover ? null : (preview ?? event?.coverUrl ?? null);
+  const currentCover = removeCover ? null : (preview ?? importedPreview ?? event?.coverUrl ?? null);
 
   return (
     <ActionForm action={isEdit ? updateEventAction : createEventAction} className="space-y-6">
@@ -35,11 +59,11 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
       <ListErrors />
 
       <Section title="Basics" description="What people see first in search results and on social media.">
-        <TextField label="Event title" name="title" defaultValue={event?.title} required maxLength={LIMITS.titleMax} placeholder="e.g. Inter-University Hackathon 2026" />
+        <TextField label="Event title" name="title" defaultValue={d.title} required maxLength={LIMITS.titleMax} placeholder="e.g. Inter-University Hackathon 2026" />
         <TextAreaField
           label="Short summary"
           name="summary"
-          defaultValue={event?.summary}
+          defaultValue={d.summary}
           required
           rows={2}
           maxLength={LIMITS.summaryMax}
@@ -48,54 +72,54 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
         <SelectField
           label="Category"
           name="category"
-          defaultValue={event?.category}
+          defaultValue={d.category}
           required
           placeholder="Choose a category"
           options={categories.map((c) => ({ value: c.slug, label: c.name }))}
           hint={
             <>
-              Not listed? Choose “Other” and{" "}
+              {t("Not listed? Choose “Other” and")}{" "}
               <a href="#suggest-category" className="underline">
-                suggest a new category
+                {t("suggest a new category")}
               </a>
-              .
+              {t(".")}
             </>
           }
         />
-        <TextAreaField label="Full description" name="description" defaultValue={event?.description} required rows={8} maxLength={LIMITS.descriptionMax} hint="Plain text. Leave a blank line between paragraphs." />
+        <TextAreaField label="Full description" name="description" defaultValue={d.description} required rows={8} maxLength={LIMITS.descriptionMax} hint="Plain text. Leave a blank line between paragraphs." />
       </Section>
 
       <Section title="When and where" description="Times are in Bangladesh time (GMT+6).">
         <div className="grid gap-4 sm:grid-cols-3">
-          <TextField label="Starts" name="startAt" type="datetime-local" defaultValue={toLocalInputValue(event?.startAt)} required />
-          <TextField label="Ends" name="endAt" type="datetime-local" defaultValue={toLocalInputValue(event?.endAt)} optional />
-          <TextField label="Registration deadline" name="registrationDeadline" type="datetime-local" defaultValue={toLocalInputValue(event?.registrationDeadline)} optional />
+          <TextField label="Starts" name="startAt" type="datetime-local" defaultValue={toLocalInputValue(d.startAt)} required />
+          <TextField label="Ends" name="endAt" type="datetime-local" defaultValue={toLocalInputValue(d.endAt)} optional />
+          <TextField label="Registration deadline" name="registrationDeadline" type="datetime-local" defaultValue={toLocalInputValue(d.registrationDeadline)} optional />
         </div>
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-slate-800">Format</legend>
+          <legend className="mb-1.5 text-sm font-medium text-slate-800">{t("Format")}</legend>
           <div className="flex flex-wrap gap-2">
             {EVENT_MODES.map((m) => (
-              <label key={m} className={cn("cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium", mode === m ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line bg-white text-slate-700")}>
+              <label key={m} className={cn("cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium", mode === m ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line bg-surface text-slate-700")}>
                 <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} className="sr-only" />
-                {EVENT_MODE_LABELS[m]}
+                {t(EVENT_MODE_LABELS[m])}
               </label>
             ))}
           </div>
         </fieldset>
         {mode !== "online" && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField label="Venue" name="venue" defaultValue={event?.venue} required maxLength={200} placeholder="e.g. Main Auditorium, BUP" />
-            <TextField label="City" name="city" defaultValue={event?.city} optional maxLength={80} placeholder="e.g. Dhaka" />
+            <TextField label="Venue" name="venue" defaultValue={d.venue} required maxLength={200} placeholder="e.g. Main Auditorium, BUP" />
+            <TextField label="City" name="city" defaultValue={d.city} optional maxLength={80} placeholder="e.g. Dhaka" />
           </div>
         )}
       </Section>
 
       <Section title="Registration" description="Event Koi sends people to your own registration page (Google Form, website, etc.).">
-        <TextField label="Registration link" name="registrationUrl" type="url" defaultValue={event?.registrationUrl} optional placeholder="https://forms.gle/…" />
+        <TextField label="Registration link" name="registrationUrl" type="url" defaultValue={d.registrationUrl} optional placeholder="https://forms.gle/…" />
         <div className="grid gap-4 sm:grid-cols-3">
-          <TextField label="Fee" name="fee" defaultValue={event?.fee} optional maxLength={60} placeholder="Free, or BDT 500 per team" />
-          <TextField label="Eligibility" name="eligibility" defaultValue={event?.eligibility} optional maxLength={300} placeholder="University students" />
-          <TextField label="Team size" name="teamSize" defaultValue={event?.teamSize} optional maxLength={60} placeholder="1 to 3 members" />
+          <TextField label="Fee" name="fee" defaultValue={d.fee} optional maxLength={60} placeholder="Free, or BDT 500 per team" />
+          <TextField label="Eligibility" name="eligibility" defaultValue={d.eligibility} optional maxLength={300} placeholder="University students" />
+          <TextField label="Team size" name="teamSize" defaultValue={d.teamSize} optional maxLength={60} placeholder="1 to 3 members" />
         </div>
       </Section>
 
@@ -111,6 +135,7 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
           </div>
           <div className="space-y-2">
             <input
+              ref={fileRef}
               type="file"
               name="cover"
               accept="image/jpeg,image/png,image/webp"
@@ -121,11 +146,11 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
                 if (f) setRemoveCover(false);
               }}
             />
-            <p className="text-xs text-slate-500">JPG, PNG or WebP, up to 4 MB. Only upload images you have the right to use.</p>
+            <p className="text-xs text-slate-500">{t("JPG, PNG or WebP, up to 4 MB. Only upload images you have the right to use.")}</p>
             {event?.coverUrl && (
               <label className="flex items-center gap-2 text-sm text-slate-700">
                 <input type="checkbox" name="removeCover" checked={removeCover} onChange={(e) => setRemoveCover(e.target.checked)} className="size-4 accent-brand-700" />
-                Remove current image
+                {t("Remove current image")}
               </label>
             )}
           </div>
@@ -133,9 +158,9 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
       </Section>
 
       <Section title="Details" description="Optional, but complete pages get more registrations.">
-        <TextAreaField label="Prizes" name="prizes" defaultValue={event?.prizes} optional rows={3} maxLength={LIMITS.longTextMax} />
-        <TextAreaField label="Schedule" name="schedule" defaultValue={event?.schedule} optional rows={4} maxLength={LIMITS.longTextMax} placeholder={"9:00 AM  Registration\n10:00 AM  Opening ceremony"} />
-        <TextAreaField label="Rules" name="rules" defaultValue={event?.rules} optional rows={4} maxLength={LIMITS.longTextMax} />
+        <TextAreaField label="Prizes" name="prizes" defaultValue={d.prizes} optional rows={3} maxLength={LIMITS.longTextMax} />
+        <TextAreaField label="Schedule" name="schedule" defaultValue={d.schedule} optional rows={4} maxLength={LIMITS.longTextMax} placeholder={"9:00 AM  Registration\n10:00 AM  Opening ceremony"} />
+        <TextAreaField label="Rules" name="rules" defaultValue={d.rules} optional rows={4} maxLength={LIMITS.longTextMax} />
       </Section>
 
       <Section title="Speakers and judges">
@@ -146,8 +171,8 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
           addLabel="Add person"
           render={(s, update) => (
             <div className="grid flex-1 gap-2 sm:grid-cols-2">
-              <input aria-label="Name" className={cn(controlClass, "border-line")} placeholder="Name" value={s.name} maxLength={100} onChange={(e) => update({ ...s, name: e.target.value })} />
-              <input aria-label="Role or title" className={cn(controlClass, "border-line")} placeholder="Role, e.g. Head Judge, Google" value={s.title} maxLength={150} onChange={(e) => update({ ...s, title: e.target.value })} />
+              <input aria-label={t("Name")} className={cn(controlClass, "border-line")} placeholder={t("Name")} value={s.name} maxLength={100} onChange={(e) => update({ ...s, name: e.target.value })} />
+              <input aria-label={t("Role or title")} className={cn(controlClass, "border-line")} placeholder={t("Role, e.g. Head Judge, Google")} value={s.title} maxLength={150} onChange={(e) => update({ ...s, title: e.target.value })} />
             </div>
           )}
         />
@@ -161,19 +186,19 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
           addLabel="Add sponsor"
           render={(s, update) => (
             <div className="grid flex-1 gap-2 sm:grid-cols-[1fr_1fr_140px]">
-              <input aria-label="Sponsor name" className={cn(controlClass, "border-line")} placeholder="Sponsor name" value={s.name} maxLength={100} onChange={(e) => update({ ...s, name: e.target.value })} />
-              <input aria-label="Sponsor website" className={cn(controlClass, "border-line")} placeholder="https://" value={s.website} maxLength={500} onChange={(e) => update({ ...s, website: e.target.value })} />
-              <select aria-label="Tier" className={cn(controlClass, "border-line capitalize")} value={s.tier} onChange={(e) => update({ ...s, tier: e.target.value as SponsorTier })}>
-                {SPONSOR_TIERS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+              <input aria-label={t("Sponsor name")} className={cn(controlClass, "border-line")} placeholder={t("Sponsor name")} value={s.name} maxLength={100} onChange={(e) => update({ ...s, name: e.target.value })} />
+              <input aria-label={t("Sponsor website")} className={cn(controlClass, "border-line")} placeholder="https://" value={s.website} maxLength={500} onChange={(e) => update({ ...s, website: e.target.value })} />
+              <select aria-label={t("Tier")} className={cn(controlClass, "border-line")} value={s.tier} onChange={(e) => update({ ...s, tier: e.target.value as SponsorTier })}>
+                {SPONSOR_TIERS.map((tier) => (
+                  <option key={tier} value={tier}>
+                    {t(SPONSOR_TIER_LABELS[tier])}
                   </option>
                 ))}
               </select>
             </div>
           )}
         />
-        <p className="text-xs text-slate-500">Only list sponsors who have agreed to be named.</p>
+        <p className="text-xs text-slate-500">{t("Only list sponsors who have agreed to be named.")}</p>
       </Section>
 
       <Section title="FAQs">
@@ -184,8 +209,8 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
           addLabel="Add question"
           render={(f, update) => (
             <div className="grid flex-1 gap-2">
-              <input aria-label="Question" className={cn(controlClass, "border-line")} placeholder="Question" value={f.question} maxLength={300} onChange={(e) => update({ ...f, question: e.target.value })} />
-              <textarea aria-label="Answer" className={cn(controlClass, "border-line")} placeholder="Answer" rows={2} value={f.answer} maxLength={2000} onChange={(e) => update({ ...f, answer: e.target.value })} />
+              <input aria-label={t("Question")} className={cn(controlClass, "border-line")} placeholder={t("Question")} value={f.question} maxLength={300} onChange={(e) => update({ ...f, question: e.target.value })} />
+              <textarea aria-label={t("Answer")} className={cn(controlClass, "border-line")} placeholder={t("Answer")} rows={2} value={f.answer} maxLength={2000} onChange={(e) => update({ ...f, answer: e.target.value })} />
             </div>
           )}
         />
@@ -193,14 +218,14 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
 
       <Section title="Public contact details" description="Optional. Shown on the event page so participants can reach you.">
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Email" name="contactEmail" type="email" defaultValue={event?.contact.email} optional />
-          <TextField label="Phone" name="contactPhone" type="tel" defaultValue={event?.contact.phone} optional maxLength={30} />
-          <TextField label="Website" name="contactWebsite" type="url" defaultValue={event?.contact.website} optional placeholder="https://" />
-          <TextField label="Facebook page" name="contactFacebook" type="url" defaultValue={event?.contact.facebook} optional placeholder="https://facebook.com/…" />
+          <TextField label="Email" name="contactEmail" type="email" defaultValue={d.contact?.email} optional />
+          <TextField label="Phone" name="contactPhone" type="tel" defaultValue={d.contact?.phone} optional maxLength={30} />
+          <TextField label="Website" name="contactWebsite" type="url" defaultValue={d.contact?.website} optional placeholder="https://" />
+          <TextField label="Facebook page" name="contactFacebook" type="url" defaultValue={d.contact?.facebook} optional placeholder="https://facebook.com/…" />
         </div>
       </Section>
 
-      <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-white/95 px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+      <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface/95 px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
         {!isEdit && (
           <CheckboxField
             className="mb-4"
@@ -208,11 +233,11 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
             required
             label={
               <>
-                I am authorised to publish this event, the information is accurate, and I have the rights to any images and names I use. I agree to the{" "}
+                {t("I am authorised to publish this event, the information is accurate, and I have the rights to any images and names I use. I agree to the")}{" "}
                 <Link href="/terms#organizers" target="_blank" className="underline">
-                  organizer terms
+                  {t("organizer terms")}
                 </Link>
-                .
+                {t(".")}
               </>
             }
           />
@@ -238,10 +263,11 @@ export function EventForm({ categories, event }: { categories: CategoryDTO[]; ev
 }
 
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  const { t } = useT();
   return (
-    <section className="rounded-xl border border-line bg-white p-5 shadow-xs">
-      <h2 className="text-base font-semibold text-ink">{title}</h2>
-      {description && <p className="mt-0.5 text-sm text-slate-600">{description}</p>}
+    <section className="rounded-xl border border-line bg-surface p-5 shadow-xs">
+      <h2 className="text-base font-semibold text-ink">{t(title)}</h2>
+      {description && <p className="mt-0.5 text-sm text-slate-600">{t(description)}</p>}
       <div className="mt-4 space-y-4">{children}</div>
     </section>
   );
@@ -260,32 +286,36 @@ function Repeater<T>({
   addLabel: string;
   render: (item: T, update: (v: T) => void) => ReactNode;
 }) {
+  const { t } = useT();
   return (
     <div className="space-y-3">
       {items.map((item, i) => (
         <div key={i} className="flex items-start gap-2">
           {render(item, (v) => setItems(items.map((x, j) => (j === i ? v : x))))}
-          <button type="button" onClick={() => setItems(items.filter((_, j) => j !== i))} className="mt-1 rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove">
+          <button type="button" onClick={() => setItems(items.filter((_, j) => j !== i))} className="mt-1 rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label={t("Remove")}>
             <Trash2 className="size-4" aria-hidden />
           </button>
         </div>
       ))}
       {items.length < LIMITS.listMax && (
         <button type="button" onClick={() => setItems([...items, { ...blank }])} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
-          <Plus className="size-4" aria-hidden /> {addLabel}
+          <Plus className="size-4" aria-hidden /> {t(addLabel)}
         </button>
       )}
     </div>
   );
 }
 
+const LIST_NAMES: Record<string, string> = { speakers: "Speakers and judges", sponsors: "Sponsors and partners", faqs: "FAQs" };
+
 /** Errors for the JSON list fields, which have no visible input of their own. */
 function ListErrors() {
   const state = useFormState();
+  const { t } = useT();
   if (state.ok || !state.fieldErrors) return null;
   const msgs = Object.entries(state.fieldErrors)
     .filter(([k]) => k.startsWith("speakers") || k.startsWith("sponsors") || k.startsWith("faqs"))
-    .map(([k, v]) => `${k.split(".")[0]}: ${v}`);
+    .map(([k, v]) => `${t(LIST_NAMES[k.split(".")[0]] ?? k)}: ${t(v)}`);
   if (!msgs.length) return null;
   return (
     <ul className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">

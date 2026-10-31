@@ -118,6 +118,7 @@ export interface ISponsorInquiry {
   email: string;
   phone?: string;
   message: string;
+  locale?: "en" | "bn";
   status: InquiryStatus;
   createdAt: Date;
   updatedAt: Date;
@@ -131,6 +132,7 @@ const inquirySchema = new Schema<ISponsorInquiry>(
     email: { type: String, required: true, maxlength: 254 },
     phone: { type: String, maxlength: 30 },
     message: { type: String, required: true, maxlength: 2000 },
+    locale: { type: String, enum: ["en", "bn"], default: "en" },
     status: { type: String, enum: INQUIRY_STATUSES, default: "new" },
   },
   { timestamps: true },

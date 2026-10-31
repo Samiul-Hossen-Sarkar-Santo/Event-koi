@@ -162,8 +162,8 @@ export async function deleteAccount(userId: string, password: string, meta: { ip
     AuditLog.updateMany({ actor: id }, { $set: { actor: null } }),
   ]);
   if (user.avatar?.publicId) await deleteImage(user.avatar.publicId);
-  const { email, name, username } = user;
+  const { email, name, username, locale } = user;
   await User.deleteOne({ _id: id });
   await audit({ actorId: null, action: "account.deleted", summary: `Account @${username} deleted by its owner`, ip: meta.ip });
-  await sendMail(emails.accountDeleted(email, name));
+  await sendMail(emails.accountDeleted(email, name, locale));
 }

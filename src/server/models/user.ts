@@ -8,6 +8,7 @@ export interface IUser {
   email: string;
   passwordHash: string;
   role: Role;
+  locale: "en" | "bn";
   emailVerifiedAt: Date | null;
   avatar?: { url: string; publicId: string } | null;
   bio?: string;
@@ -36,6 +37,7 @@ const userSchema = new Schema<IUser>(
     email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254 },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, default: "user" },
+    locale: { type: String, enum: ["en", "bn"], default: "en" },
     emailVerifiedAt: { type: Date, default: null },
     avatar: { type: { url: String, publicId: String }, default: null, _id: false },
     bio: { type: String, trim: true, maxlength: 500 },

@@ -16,6 +16,19 @@ export const siteConfig = {
   /** Version of the legal documents. Bump when Terms or Privacy Policy change materially. */
   legalVersion: "2026-10-31",
   legalEffectiveDate: "31 October 2026",
+  /** The person behind Event Koi. Shown in the footer and on the About page. Leave a link empty to hide it. */
+  creator: {
+    name: "Samiul Hossen Sarkar Santo",
+    shortName: "Santo",
+    role: "M.Sc. student in Information and Communication Engineering at Bangladesh University of Professionals (BUP)",
+    portfolio: "https://samiul-hossen-sarkar-santo.web.app/",
+    links: {
+      github: "",
+      linkedin: "",
+      facebook: "",
+      email: "",
+    },
+  },
 } as const;
 
 export type SiteConfig = typeof siteConfig;

@@ -36,8 +36,8 @@ export function EventModerationForms({ id, status }: { id: string; status: strin
         </ActionForm>
       ) : (
         <details>
-          <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:bg-slate-50 [&::-webkit-details-marker]:hidden">{t("Suspend…")}</summary>
-          <ActionForm action={suspendEventAction} className="mt-2 w-72 space-y-2 rounded-lg border border-line bg-surface p-3 shadow-lg">
+          <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-full border-2 border-line bg-surface px-3 text-sm font-semibold hover:bg-sunk [&::-webkit-details-marker]:hidden">{t("Suspend…")}</summary>
+          <ActionForm action={suspendEventAction} className="mt-2 w-72 space-y-2 rounded-2xl bg-surface p-3 shadow-lg">
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="suspend" value="1" />
             <TextAreaField label="Reason (sent to the organizer)" name="reason" rows={2} required maxLength={1000} />

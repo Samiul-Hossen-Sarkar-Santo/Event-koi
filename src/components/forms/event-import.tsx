@@ -99,7 +99,7 @@ function EventImporter({ onImported }: { onImported: (e: ImportedEvent, cover: {
       {open && (
         <div className="mt-3">
           <p className="text-sm text-slate-700">{t("Paste a public event link, or copy the event's text and paste it. We will fill in the form for you to review. Nothing is published until you press Publish.")}</p>
-          <div role="tablist" className="mt-4 inline-flex rounded-lg border border-line bg-surface p-1 text-sm">
+          <div role="tablist" className="mt-4 inline-flex rounded-2xl bg-surface p-1 text-sm">
             {(
               [
                 { id: "link", label: t("Link"), Icon: Link2 },
@@ -112,7 +112,7 @@ function EventImporter({ onImported }: { onImported: (e: ImportedEvent, cover: {
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium", tab === id ? "bg-brand-700 text-white" : "text-slate-700 hover:bg-slate-100")}
+                className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium", tab === id ? "bg-brand-700 text-white" : "text-slate-700 hover:bg-sunk")}
               >
                 <Icon className="size-4" aria-hidden /> {label}
               </button>

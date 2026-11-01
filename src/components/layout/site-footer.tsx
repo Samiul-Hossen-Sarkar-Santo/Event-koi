@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Heart } from "lucide-react";
-import { Logo } from "./logo";
+import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/misc";
 import { siteConfig } from "@/config/site";
 import { getT } from "@/i18n/server";
@@ -49,50 +49,70 @@ const COLUMNS = [
 export async function SiteFooter() {
   const { t, lang } = await getT();
   return (
-    <footer className="mt-auto border-t border-line bg-surface">
-      <Container className="py-12">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(4,1fr)]">
-          <div>
-            <Logo label={t("Event Koi home")} />
-            <p className="mt-3 max-w-xs text-sm text-slate-600">{t(siteConfig.description)}</p>
+    <footer className="relative mt-auto overflow-hidden bg-night text-white">
+      <Container className="pt-20 sm:pt-24">
+        <div className="grid gap-12 lg:grid-cols-12">
+          <div className="rise lg:col-span-5">
+            <p className="font-display text-[3.4rem] text-white sm:text-[4.5rem]">
+              {t("Got an event?")}
+              <br />
+              <span className="text-gold">{t("Let them find it.")}</span>
+            </p>
+            <p className="mt-5 max-w-md text-night-muted">{t("Posting is free for clubs, societies and organizers. It takes about five minutes.")}</p>
+            <ButtonLink href="/signup?role=organizer" variant="koi" size="lg" className="mt-7">
+              {t("Post your event")}
+            </ButtonLink>
           </div>
-          {COLUMNS.map((col) => (
-            <div key={col.title}>
-              <h2 className="text-sm font-semibold text-ink">{t(col.title)}</h2>
-              <ul className="mt-3 space-y-2">
-                {col.links.map((l) => (
-                  <li key={l.href}>
-                    <Link href={l.href} className="text-sm text-slate-600 hover:text-brand-700">
-                      {t(l.label)}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:col-span-7 lg:pl-8">
+            {COLUMNS.map((col) => (
+              <div key={col.title}>
+                <h2 className="text-sm font-bold text-gold">{t(col.title)}</h2>
+                <ul className="mt-4 space-y-2.5">
+                  {col.links.map((l) => (
+                    <li key={l.href}>
+                      <Link href={l.href} className="text-base text-white/85 underline-offset-4 hover:text-white hover:underline">
+                        {t(l.label)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="mt-10 flex flex-col gap-2 border-t border-line pt-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>{t("Event Koi lists events run by independent organizers. We do not run, sell tickets for, or guarantee these events.")}</p>
+        <div className="mt-20 flex flex-col gap-3 text-[0.8125rem] text-night-muted sm:flex-row sm:items-end sm:justify-between">
+          <p className="max-w-xl">
+            {t("Event Koi lists events run by independent organizers. We do not run, sell tickets for, or guarantee these events.")}{" "}
+            <Link href="/about#credits" className="underline underline-offset-2 hover:text-white">
+              {t("Photo credits")}
+            </Link>
+          </p>
           <p className="flex shrink-0 items-center gap-1">
             {lang === "bn" ? (
               <>
-                <Heart className="size-3.5 fill-brand-600 text-brand-600" aria-label="ভালোবাসা" /> দিয়ে বানিয়েছেন <MakerLink>সান্তো</MakerLink>
+                <Heart className="size-3.5 fill-brand-500 text-brand-500" aria-label="ভালোবাসা" /> দিয়ে বানিয়েছে <MakerLink>সান্তো</MakerLink>
               </>
             ) : (
               <>
-                Made with <Heart className="size-3.5 fill-brand-600 text-brand-600" aria-label="love" /> by <MakerLink>{siteConfig.creator.shortName}</MakerLink>
+                Made with <Heart className="size-3.5 fill-brand-500 text-brand-500" aria-label="love" /> by <MakerLink>{siteConfig.creator.shortName}</MakerLink>
               </>
             )}
           </p>
         </div>
       </Container>
+      {/* The name, too big for the screen, cut by the bottom edge. */}
+      <div aria-hidden className="pointer-events-none mt-6 select-none overflow-hidden">
+        <p className="font-display translate-y-[18%] whitespace-nowrap px-3 text-[26vw] leading-[0.8] text-white/95 sm:text-[24.5vw]">
+          Event Koi<span className="text-brand-500">?!</span>
+        </p>
+      </div>
     </footer>
   );
 }
 
 function MakerLink({ children }: { children: React.ReactNode }) {
   return (
-    <Link href="/about#maker" className="font-semibold text-slate-700 underline-offset-2 hover:text-brand-700 hover:underline">
+    <Link href="/about#maker" className="font-semibold text-white underline-offset-2 hover:underline">
       {children}
     </Link>
   );

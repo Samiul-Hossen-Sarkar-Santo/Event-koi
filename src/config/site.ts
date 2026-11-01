@@ -10,7 +10,7 @@ export const siteConfig = {
   description:
     "Discover hackathons, programming contests, business competitions, quizzes, olympiads, science fairs and more across Bangladesh, all in one place.",
   /** Bengali meaning of the name, used on the About page. */
-  nameMeaning: "“What event?!” in Bengali",
+  nameMeaning: "“Where’s the event?!” in Bangla",
   locale: "en_BD",
   timeZone: "Asia/Dhaka",
   /** Version of the legal documents. Bump when Terms or Privacy Policy change materially. */

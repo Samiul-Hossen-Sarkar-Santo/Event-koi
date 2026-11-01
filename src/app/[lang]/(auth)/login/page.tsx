@@ -16,14 +16,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/[lang]/log
   const { t } = await getT();
   return (
     <>
-      <h1 className="text-2xl font-bold text-ink">{t("Welcome back")}</h1>
-      <p className="mt-1 text-sm text-slate-600">{t("Sign in to save events, ask organizers questions and manage your events.")}</p>
+      <h1 className="font-display text-[2.75rem] text-ink sm:text-[3.5rem]">{t("Welcome back")}</h1>
+      <p className="mt-2 text-lg text-muted">{t("Sign in to save events, ask organizers questions and manage your events.")}</p>
       <div className="mt-6">
         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
           <Content searchParams={searchParams} />
         </Suspense>
       </div>
-      <p className="mt-6 text-center text-sm text-slate-600">
+      <p className="mt-8 text-center text-muted">
         {t("New to Event Koi?")}{" "}
         <Link href="/signup" className="font-semibold text-brand-700 hover:underline">
           {t("Create an account")}</Link>

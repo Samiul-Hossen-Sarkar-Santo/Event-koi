@@ -266,7 +266,7 @@ export function EventForm({ categories, event, prefill, coverFile }: { categorie
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   const { t } = useT();
   return (
-    <section className="rounded-xl border border-line bg-surface p-5 shadow-xs">
+    <section className="rounded-card bg-surface p-5 sm:p-6">
       <h2 className="text-base font-semibold text-ink">{t(title)}</h2>
       {description && <p className="mt-0.5 text-sm text-slate-600">{t(description)}</p>}
       <div className="mt-4 space-y-4">{children}</div>

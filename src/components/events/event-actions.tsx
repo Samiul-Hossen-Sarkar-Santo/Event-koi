@@ -68,7 +68,7 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
       await copy();
     }
   }
-  const link = "inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm font-medium text-slate-700 hover:bg-slate-50";
+  const link = "press inline-flex h-10 items-center rounded-full border-2 border-line bg-surface px-4 text-sm font-semibold text-ink hover:border-ink/40";
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" onClick={nativeShare} className={link}>
@@ -105,17 +105,17 @@ export function ReportForm({ id, targetType, targetId, signedIn, returnTo, label
   }, [id]);
   if (!signedIn) {
     return (
-      <Link href={`/login?next=${encodeURIComponent(returnTo)}`} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-red-700">
+      <Link href={`/login?next=${encodeURIComponent(returnTo)}`} className="inline-flex items-center gap-1.5 text-sm opacity-75 hover:text-red-700 hover:opacity-100">
         <Flag className="size-4" aria-hidden /> {label}
       </Link>
     );
   }
   return (
     <details id={id} className="group scroll-mt-24">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm text-slate-500 hover:text-red-700 [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm opacity-75 hover:text-red-700 hover:opacity-100 [&::-webkit-details-marker]:hidden">
         <Flag className="size-4" aria-hidden /> {label}
       </summary>
-      <div className="mt-3 rounded-lg border border-line bg-surface p-4">
+      <div className="mt-3 rounded-2xl bg-surface p-4">
         <ActionForm action={reportAction} keepInline toastOnSuccess={false} className="space-y-3" resetOnSuccess>
           <input type="hidden" name="targetType" value={targetType} />
           <input type="hidden" name="targetId" value={targetId} />
@@ -136,7 +136,7 @@ export function ReportForm({ id, targetType, targetId, signedIn, returnTo, label
  */
 export function ReportLink({ signedIn, returnTo, targetId = "report" }: { signedIn: boolean; returnTo: string; targetId?: string }) {
   const { t } = useT();
-  const cls = "inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-red-700";
+  const cls = "inline-flex items-center gap-1.5 text-sm text-muted hover:text-red-700";
   if (!signedIn) {
     return (
       <Link href={`/login?next=${encodeURIComponent(`${returnTo}#${targetId}`)}`} className={cls}>

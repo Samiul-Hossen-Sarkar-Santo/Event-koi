@@ -51,7 +51,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/admi
           <option value="draft">{t("Draft")}</option>
           <option value="suspended">{t("Suspended")}</option>
         </select>
-        <label className="flex items-center gap-2 rounded-lg border border-line px-3 text-sm text-slate-700">
+        <label className="flex items-center gap-2 rounded-full border-2 border-line px-4 text-sm text-slate-700">
           <input type="checkbox" name="reported" value="1" defaultChecked={reported} className="size-4 accent-brand-700" />
           {t("Has open reports")}
         </label>

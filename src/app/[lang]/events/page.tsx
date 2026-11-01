@@ -25,8 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function EventsPage({ searchParams }: PageProps<"/[lang]/events">) {
   return (
-    <Container className="py-10">
-      <PageHeader title="Browse events" description="Competitions, workshops and fests from organizers across Bangladesh." />
+    <Container className="py-12 sm:py-16">
+      <PageHeader title="Browse events" description="Competitions, workshops and fests from clubs and organizers all over Bangladesh." />
       <Suspense fallback={<BrowseSkeleton />}>
         <Browse searchParams={searchParams} />
       </Suspense>
@@ -37,7 +37,7 @@ export default function EventsPage({ searchParams }: PageProps<"/[lang]/events">
 function BrowseSkeleton() {
   return (
     <>
-      <Skeleton className="h-36 w-full rounded-xl" />
+      <Skeleton className="h-40 w-full rounded-card" />
       <div className="mt-8">
         <EventGridSkeleton />
       </div>
@@ -58,7 +58,7 @@ async function Browse({ searchParams }: { searchParams: PageProps<"/[lang]/event
   return (
     <>
       <EventFilters input={input} categories={categories} />
-      <p className="mb-4 mt-8 text-sm text-slate-600" aria-live="polite">
+      <p className="mb-5 mt-10 font-semibold text-muted" aria-live="polite">
         {t(result.total === 1 ? "{count} event" : "{count} events", { count: formatNumber(result.total, lang) })}
         {catName ? ` ${t("in {category}", { category: t(catName) })}` : ""}
         {input.q ? ` ${t("matching “{query}”", { query: input.q })}` : ""}

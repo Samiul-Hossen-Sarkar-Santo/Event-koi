@@ -26,11 +26,11 @@ function Links({ nav, pathname }: { nav: NavItem[]; pathname: string | null }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-              active ? "bg-brand-50 text-brand-800" : "text-slate-700 hover:bg-slate-100",
+              "press flex shrink-0 items-center gap-2.5 rounded-full px-4 py-2.5 text-[0.9375rem] font-semibold transition-colors",
+              active ? "bg-ink text-canvas" : "text-ink hover:bg-sunk",
             )}
           >
-            <span className={cn("[&>svg]:size-4", active ? "text-brand-700" : "text-slate-500")} aria-hidden>
+            <span className={cn("[&>svg]:size-4", active ? "text-current" : "text-muted")} aria-hidden>
               {item.icon}
             </span>
             {item.label}

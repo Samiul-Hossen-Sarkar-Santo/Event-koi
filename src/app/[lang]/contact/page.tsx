@@ -18,7 +18,7 @@ export default async function ContactPage() {
     <Container className="max-w-4xl py-12">
       <PageHeader title="Contact us" description="Questions, feedback, partnership ideas, privacy requests or legal notices." />
       <div className="grid gap-8 md:grid-cols-[1fr_260px]">
-        <div className="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+        <div className="rounded-card bg-surface p-6 sm:p-8">
           <ContactForm />
         </div>
         <aside className="space-y-5 text-sm text-slate-700">

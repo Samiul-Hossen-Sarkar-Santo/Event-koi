@@ -41,13 +41,13 @@ function Wrapper({
   const { t, tx } = useTx();
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-800">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-ink">
         {tx(label)}
-        {optional && <span className="font-normal text-slate-500">{" "}({t("optional")})</span>}
+        {optional && <span className="font-normal text-muted">{" "}({t("optional")})</span>}
       </label>
       {children}
       {hint && !error && (
-        <p id={`${id}-hint`} className="mt-1 text-xs text-slate-500">
+        <p id={`${id}-hint`} className="mt-1.5 text-[0.8125rem] text-muted">
           {tx(hint)}
         </p>
       )}
@@ -101,7 +101,7 @@ export function PasswordField({ label, name, hint, optional, className, placehol
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-slate-500 hover:text-ink"
+          className="absolute inset-y-0 right-1 flex w-10 items-center justify-center rounded-full text-muted hover:text-ink"
           aria-label={visible ? t("Hide password") : t("Show password")}
           aria-pressed={visible}
           aria-controls={id}
@@ -178,12 +178,12 @@ export function CheckboxField({ label, name, hint, className, ...input }: Omit<F
           name={name}
           type="checkbox"
           aria-invalid={Boolean(error)}
-          className="mt-0.5 size-4 shrink-0 rounded border-slate-300 accent-brand-700"
+          className="mt-1 size-4 shrink-0 rounded accent-brand-600"
           {...input}
         />
-        <label htmlFor={id} className="text-sm text-slate-700">
+        <label htmlFor={id} className="text-base text-ink">
           {tx(label)}
-          {hint && <span className="mt-0.5 block text-xs text-slate-500">{tx(hint)}</span>}
+          {hint && <span className="mt-0.5 block text-[0.8125rem] text-muted">{tx(hint)}</span>}
         </label>
       </div>
       {error && <p className="mt-1 text-sm text-red-700">{t(error)}</p>}

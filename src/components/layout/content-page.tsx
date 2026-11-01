@@ -42,7 +42,7 @@ export async function ContentPage({
           </aside>
         )}
         <article className="max-w-3xl">
-          <h1 className="text-3xl font-extrabold text-ink sm:text-4xl">{t(title)}</h1>
+          <h1 className="font-display text-[2.75rem] text-ink sm:text-[4rem]">{t(title)}</h1>
           {updated && <p className="mt-2 text-sm text-slate-500">{t("Last updated: {date}", { date: updatedText ?? "" })}</p>}
           {lang === "bn" && bnSummary ? (
             <section className="mt-6 rounded-xl border border-brand-200 bg-brand-50/60 p-5 text-slate-800">

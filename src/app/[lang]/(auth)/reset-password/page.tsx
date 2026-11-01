@@ -14,8 +14,8 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<"/[l
   const { t } = await getT();
   return (
     <>
-      <h1 className="text-2xl font-bold text-ink">{t("Choose a new password")}</h1>
-      <p className="mt-1 text-sm text-slate-600">{t("After this, you will be signed out of all devices.")}</p>
+      <h1 className="font-display text-[2.75rem] text-ink sm:text-[3.5rem]">{t("Choose a new password")}</h1>
+      <p className="mt-2 text-lg text-muted">{t("After this, you will be signed out of all devices.")}</p>
       <div className="mt-6">
         <Suspense fallback={<Skeleton className="h-48 w-full" />}>
           <Content searchParams={searchParams} />

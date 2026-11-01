@@ -22,7 +22,7 @@ export function LanguageSwitcher() {
   return (
     <Dropdown
       summaryLabel={t("Language")}
-      summaryClassName={cn("flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100", pending && "opacity-60")}
+      summaryClassName={cn("press hdr-link flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold", pending && "opacity-60")}
       panelClassName="w-40"
       summary={
         <>
@@ -40,7 +40,7 @@ export function LanguageSwitcher() {
             aria-checked={l === lang}
             lang={l}
             onClick={() => choose(l)}
-            className={cn("flex w-full rounded-md px-3 py-2 text-left text-sm hover:bg-slate-100", l === lang ? "font-semibold text-brand-700" : "text-slate-700")}
+            className={cn("flex w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-sunk", l === lang ? "font-semibold text-brand-700" : "text-slate-700")}
           >
             {LANG_NAMES[l]}
           </button>

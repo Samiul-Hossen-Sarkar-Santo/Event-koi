@@ -118,7 +118,7 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
     <>
       <JsonLd event={event} url={pageUrl} />
       <Container className="py-8">
-        <nav aria-label={t("Breadcrumb")} className="mb-4 flex flex-wrap items-center gap-1 text-sm text-slate-500">
+        <nav aria-label={t("Breadcrumb")} className="mb-6 flex flex-wrap items-center gap-1 text-sm font-semibold text-muted">
           <Link href="/events" className="hover:text-brand-700">
             {t("Events")}</Link>
           <ChevronRight className="size-3.5" aria-hidden />
@@ -130,7 +130,7 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
               <ChevronRight className="size-3.5" aria-hidden />
             </>
           )}
-          <span className="truncate text-slate-700">{event.title}</span>
+          <span className="truncate text-ink">{event.title}</span>
         </nav>
 
         <div className="space-y-3">
@@ -155,13 +155,11 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
           )}
         </div>
 
-        <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-surface">
-          <EventCover event={event} category={category} className="h-56 sm:h-80" />
-        </div>
-
-        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-4 grid items-end gap-8 lg:grid-cols-12">
+          <div className="enter min-w-0 lg:col-span-7">
+            <h1 className="font-display text-[2.75rem] text-ink sm:text-[4rem]">{event.title}</h1>
+            <p className="mt-4 max-w-2xl text-xl leading-snug text-ink">{event.summary}</p>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
               {category && (
                 <Badge tone="brand">
                   <CategoryIcon icon={category.icon} className="size-3" /> {t(category.name)}
@@ -170,25 +168,31 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
               <Badge tone={event.mode === "in_person" ? "slate" : "blue"}>{t(EVENT_MODE_LABELS[event.mode])}</Badge>
               {ended && <Badge>Ended</Badge>}
               {event.stats.views > 0 && (
-                <span className="inline-flex items-center gap-1 text-xs text-slate-500" title={t("Counted once per person")}>
+                <span className="inline-flex items-center gap-1 text-sm text-muted" title={t("Counted once per person")}>
                   <Eye className="size-3.5" aria-hidden />
                   {t(event.stats.views === 1 ? "{count} view" : "{count} views", { count: formatCompact(event.stats.views, lang) })}
                 </span>
               )}
             </div>
-            <h1 className="mt-3 text-3xl font-extrabold text-ink sm:text-4xl">{event.title}</h1>
-            <p className="mt-3 text-lg text-slate-600">{event.summary}</p>
 
-            <Link href={event.organizer.username ? `/o/${event.organizer.username}` : "#"} className="mt-5 inline-flex items-center gap-3 rounded-lg pr-3 hover:bg-slate-50">
-              <Avatar name={event.organizer.organization || event.organizer.name} url={event.organizer.avatarUrl} size={40} />
+            <Link href={event.organizer.username ? `/o/${event.organizer.username}` : "#"} className="press mt-6 inline-flex items-center gap-3 rounded-full py-1 pl-1 pr-5 hover:bg-sunk">
+              <Avatar name={event.organizer.organization || event.organizer.name} url={event.organizer.avatarUrl} size={44} />
               <span className="text-sm">
-                <span className="block text-slate-500">{t("Organized by")}</span>
+                <span className="block text-muted">{t("Organized by")}</span>
                 <span className="font-semibold text-ink">{event.organizer.organization || event.organizer.name}</span>
               </span>
             </Link>
+          </div>
+          <div className="overflow-hidden rounded-card lg:col-span-5">
+            <EventCover event={event} category={category ? { ...category, name: t(category.name) } : undefined} className="aspect-[16/10]" size="hero" />
+          </div>
+        </div>
+
+        <div className="mt-14 grid gap-10 lg:grid-cols-[1fr_380px]">
+          <div className="min-w-0">
 
             <Section title="About this event">
-              <RichText text={event.description} />
+              <RichText text={event.description} className="text-lg" />
             </Section>
 
             {(event.eligibility || event.teamSize) && (
@@ -201,7 +205,7 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
             )}
 
             {event.prizes && (
-              <Section title="Prizes" icon={<Trophy className="size-5 text-amber-500" />}>
+              <Section title="Prizes" icon={<Trophy className="size-6 text-brand-600" />}>
                 <RichText text={event.prizes} />
               </Section>
             )}
@@ -220,11 +224,11 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
               <Section title="Speakers and judges">
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {event.speakers.map((s, i) => (
-                    <li key={i} className="flex items-center gap-3 rounded-lg border border-line bg-surface p-3">
+                    <li key={i} className="flex items-center gap-3 rounded-full bg-surface p-2 pr-5">
                       <Avatar name={s.name} size={40} />
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-ink">{s.name}</p>
-                        {s.title && <p className="truncate text-sm text-slate-600">{s.title}</p>}
+                        {s.title && <p className="truncate text-sm text-muted">{s.title}</p>}
                       </div>
                     </li>
                   ))}
@@ -234,14 +238,14 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
 
             {event.faqs.length > 0 && (
               <Section title="Frequently asked questions">
-                <div className="divide-y divide-line rounded-xl border border-line bg-surface">
+                <div className="divide-y divide-line overflow-hidden rounded-card bg-surface">
                   {event.faqs.map((f, i) => (
-                    <details key={i} className="group p-4">
+                    <details key={i} className="group p-5">
                       <summary className="cursor-pointer list-none font-semibold text-ink [&::-webkit-details-marker]:hidden">
-                        <span className="mr-2 inline-block text-brand-700 transition group-open:rotate-90">›</span>
+                        <span className="mr-2 inline-block text-brand-600 transition group-open:rotate-90">›</span>
                         {f.question}
                       </summary>
-                      <p className="mt-2 whitespace-pre-line pl-5 text-slate-700">{f.answer}</p>
+                      <p className="mt-2 whitespace-pre-line pl-5 text-ink">{f.answer}</p>
                     </details>
                   ))}
                 </div>
@@ -252,13 +256,13 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
               {questions.length > 0 && (
                 <ul className="mb-6 space-y-4">
                   {questions.map((q) => (
-                    <li key={q.id} className="rounded-xl border border-line bg-surface p-4">
+                    <li key={q.id} className="rounded-card bg-surface p-5">
                       <p className="font-semibold text-ink">{q.question}</p>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-sm text-muted">
                         {t("Asked by")}{" "}{q.askerName}
                         {q.answeredAt ? ` · ${t("answered {time}", { time: relativeTime(q.answeredAt, now, lang) })}` : ""}
                       </p>
-                      <p className="mt-3 whitespace-pre-line border-l-2 border-brand-300 pl-3 text-slate-700">{q.answer}</p>
+                      <p className="mt-3 whitespace-pre-line rounded-2xl bg-canvas px-4 py-3 text-ink">{q.answer}</p>
                     </li>
                   ))}
                 </ul>
@@ -272,12 +276,12 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
                   {event.sponsors.map((s, i) => (
                     <li key={i}>
                       {s.website ? (
-                        <a href={s.website} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium hover:border-brand-300">
-                          {s.name} <span className="text-xs text-slate-500">{t(SPONSOR_TIER_LABELS[s.tier])}</span>
+                        <a href={s.website} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 rounded-full border-2 border-line bg-surface px-3 py-2 text-sm font-medium hover:border-brand-300">
+                          {s.name} <span className="text-sm text-muted">{t(SPONSOR_TIER_LABELS[s.tier])}</span>
                         </a>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium">
-                          {s.name} <span className="text-xs text-slate-500">{t(SPONSOR_TIER_LABELS[s.tier])}</span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-line bg-surface px-3 py-2 text-sm font-medium">
+                          {s.name} <span className="text-sm text-muted">{t(SPONSOR_TIER_LABELS[s.tier])}</span>
                         </span>
                       )}
                     </li>
@@ -288,7 +292,7 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
 
             {!isOwner && event.status === "published" && !ended && (
               <Section title="Want to sponsor this event?">
-                <details className="rounded-xl border border-line bg-surface p-4">
+                <details className="rounded-card bg-surface p-4">
                   <summary className="cursor-pointer font-semibold text-brand-700">{t("Send a sponsorship inquiry to the organizers")}</summary>
                   <div className="relative mt-4">
                     <SponsorInquiryForm eventId={event.id} />
@@ -298,43 +302,43 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
             )}
 
             {!isOwner && (
-              <div className="mt-10 border-t border-line pt-4">
+              <div className="mt-12">
                 <ReportForm id="report" targetType="event" targetId={event.id} signedIn={Boolean(viewer)} returnTo={returnTo} label="Report this event" />
               </div>
             )}
           </div>
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <Card className="p-5">
-              <ul className="space-y-4 text-sm">
+            <Card className="p-6">
+              <ul className="space-y-5">
                 <li className="flex gap-3">
-                  <CalendarDays className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden />
+                  <CalendarDays className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />
                   <div>
                     <p className="font-semibold text-ink">{formatEventWhen(event.startAt, event.endAt, lang)}</p>
-                    <p className="text-slate-500">{t("Bangladesh time (GMT+6)")}</p>
+                    <p className="text-sm text-muted">{t("Bangladesh time (GMT+6)")}</p>
                   </div>
                 </li>
                 {event.registrationDeadline && (
                   <li className="flex gap-3">
-                    <Clock className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden />
+                    <Clock className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />
                     <div>
                       <p className="font-semibold text-ink">{closed ? t("Registration closed") : t("Registration deadline")}</p>
-                      <p className="text-slate-600">
+                      <p className="text-ink">
                         {formatDateTime(event.registrationDeadline, lang)}
-                        {!closed && <span className="text-slate-500"> ({relativeTime(event.registrationDeadline, now, lang)})</span>}
+                        {!closed && <span className="ml-1 inline-block rounded-full bg-gold px-2 text-sm font-bold text-gold-ink">{relativeTime(event.registrationDeadline, now, lang)}</span>}
                       </p>
                     </div>
                   </li>
                 )}
                 <li className="flex gap-3">
-                  {event.mode === "online" ? <Wifi className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden /> : <MapPin className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden />}
+                  {event.mode === "online" ? <Wifi className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden /> : <MapPin className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />}
                   <div>
                     <p className="font-semibold text-ink">{event.mode === "online" ? t("Online event") : event.venue}</p>
-                    {event.mode !== "online" && event.city && <p className="text-slate-600">{event.city}</p>}
-                    {event.mode === "hybrid" && <p className="text-slate-500">{t("Also online")}</p>}
+                    {event.mode !== "online" && event.city && <p className="text-ink">{event.city}</p>}
+                    {event.mode === "hybrid" && <p className="text-sm text-muted">{t("Also online")}</p>}
                     {event.mode !== "online" && event.venue && (
                       <a
-                        className="text-brand-700 hover:underline"
+                        className="text-sm font-semibold text-brand-700 underline-offset-4 hover:underline"
                         target="_blank"
                         rel="noopener noreferrer"
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([event.venue, event.city].filter(Boolean).join(", "))}`}
@@ -345,37 +349,37 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
                 </li>
                 {event.fee && (
                   <li className="flex gap-3">
-                    <Ticket className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden />
+                    <Ticket className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />
                     <div>
                       <p className="font-semibold text-ink">{event.fee}</p>
-                      <p className="text-slate-500">{t("Registration fee")}</p>
+                      <p className="text-sm text-muted">{t("Registration fee")}</p>
                     </div>
                   </li>
                 )}
               </ul>
 
-              <div className="mt-5 space-y-2">
+              <div className="mt-6 space-y-2.5">
                 {event.registrationUrl && !ended && !closed && event.status === "published" ? (
-                  <a href={`/go/${event.id}`} target="_blank" rel="noopener" className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary font-semibold text-white hover:bg-primary-hover">
+                  <a href={`/go/${event.id}`} target="_blank" rel="noopener" className="press flex h-14 w-full items-center justify-center gap-2 rounded-full bg-koi text-lg font-bold text-white hover:bg-koi-hover">
                     {t("Register now")}{" "}<ExternalLink className="size-4" aria-hidden />
                   </a>
                 ) : (
-                  <p className="rounded-lg bg-slate-100 px-3 py-3 text-center text-sm font-medium text-slate-600">
+                  <p className="rounded-full bg-sunk px-4 py-3.5 text-center font-semibold text-muted">
                     {ended ? t("This event has ended") : closed ? t("Registration is closed") : t("Registration details coming soon")}
                   </p>
                 )}
                 {event.registrationUrl && !ended && !closed && (
-                  <p className="text-center text-xs text-slate-500">{t("Registration is handled by the organizer on their own site.")}</p>
+                  <p className="text-center text-sm text-muted">{t("Registration is handled by the organizer on their own site.")}</p>
                 )}
                 <div className="flex gap-2 pt-1">
                   <FavoriteButton eventId={event.id} initial={saved} signedIn={Boolean(viewer)} returnTo={returnTo} />
                   {!ended && (
-                    <a href={`/events/${event.slug}/calendar`} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-slate-50">
+                    <a href={`/events/${event.slug}/calendar`} className="press inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border-2 border-line bg-surface px-3 text-sm font-semibold text-ink hover:border-ink/40">
                       <CalendarPlus className="size-4" aria-hidden /> {t("Add to calendar")}</a>
                   )}
                 </div>
                 {event.stats.favorites > 0 && (
-                  <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
+                  <p className="flex items-center justify-center gap-1.5 text-sm text-muted">
                     <Heart className="size-3.5 fill-brand-600 text-brand-600" aria-hidden />
                     {t(event.stats.favorites === 1 ? "{count} person saved this" : "{count} people saved this", { count: formatNumber(event.stats.favorites, lang) })}
                   </p>
@@ -397,8 +401,8 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
               </div>
 
               {(event.contact.email || event.contact.phone || event.contact.website || event.contact.facebook) && (
-                <div className="mt-5 border-t border-line pt-4">
-                  <p className="mb-2 text-sm font-semibold text-ink">{t("Contact the organizers")}</p>
+                <div className="mt-6 pt-2">
+                  <p className="mb-2 text-sm font-bold text-ink">{t("Contact the organizers")}</p>
                   <ul className="space-y-1.5 text-sm">
                     {event.contact.email && (
                       <li className="flex items-center gap-2">
@@ -434,8 +438,8 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
                 </div>
               )}
               {ownerStats && (
-                <div className="mt-5 rounded-lg bg-slate-50 p-3">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <div className="mt-6 rounded-2xl bg-canvas p-4">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-muted">
                     <Lock className="size-3.5" aria-hidden /> {t("Only you can see this")}
                   </p>
                   <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
@@ -445,40 +449,40 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
                       { label: t("Saves"), value: ownerStats.favorites },
                     ].map((s) => (
                       <div key={s.label}>
-                        <dd className="text-lg font-bold text-ink">{formatNumber(s.value, lang)}</dd>
-                        <dt className="text-xs text-slate-500">{s.label}</dt>
+                        <dd className="tabular font-display text-[2rem] text-ink">{formatNumber(s.value, lang)}</dd>
+                        <dt className="text-[0.8125rem] text-muted">{s.label}</dt>
                       </div>
                     ))}
                   </dl>
-                  <Link href={`/organizer/events/${event.id}/stats`} className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline">
+                  <Link href={`/organizer/events/${event.id}/stats`} className="mt-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
                     <BarChart3 className="size-3.5" aria-hidden /> {t("Daily views and traffic sources")}
                   </Link>
                   {ownerStats.views > 0 && (
-                    <p className="mt-2 text-center text-xs text-slate-500">
+                    <p className="mt-2 text-center text-sm text-muted">
                       {t("{ctr}% of viewers clicked Register", { ctr: formatNumber(Math.round((ownerStats.registrationClicks / ownerStats.views) * 1000) / 10, lang) })}
                     </p>
                   )}
                 </div>
               )}
-              <div className="mt-5 border-t border-line pt-4">
-                <p className="mb-2 text-sm font-semibold text-ink">{t("Share")}</p>
+              <div className="mt-6 pt-2">
+                <p className="mb-2 text-sm font-bold text-ink">{t("Share")}</p>
                 <ShareButtons url={pageUrl} title={event.title} />
               </div>
               {!isOwner && (
-                <div className="mt-4 border-t border-line pt-3 text-right">
+                <div className="mt-4 text-right">
                   <ReportLink signedIn={Boolean(viewer)} returnTo={returnTo} />
                 </div>
               )}
             </Card>
-            <p className="mt-3 px-1 text-xs leading-relaxed text-slate-500">
+            <p className="mt-4 px-2 text-[0.8125rem] leading-relaxed text-muted">
               {t("Event Koi lists this event on behalf of its organizer and does not run it. Check details with the organizer before paying any fee.")}{" "}<Link href="/disclaimer" className="underline">{t("Learn more")}</Link>
             </p>
           </aside>
         </div>
 
         {similar.length > 0 && (
-          <section className="mt-16">
-            <h2 className="mb-5 text-xl font-bold text-ink">{category ? t("More {category} you might like", { category: lang === "en" ? category.name.toLowerCase() : t(category.name) }) : t("More events you might like")}</h2>
+          <section className="mt-24">
+            <h2 className="font-display mb-8 text-[2.75rem] text-ink sm:text-[3.5rem]">{category ? t("More {category} you might like", { category: lang === "en" ? category.name.toLowerCase() : t(category.name) }) : t("More events you might like")}</h2>
             <EventGrid events={similar} categories={categories as Map<string, CategoryDTO>} now={now} />
           </section>
         )}
@@ -490,8 +494,8 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
 async function Section({ title, icon, children }: { title: string; icon?: React.ReactNode; children: React.ReactNode }) {
   const { t } = await getT();
   return (
-    <section className="mt-10">
-      <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-ink">
+    <section className="mt-12">
+      <h2 className="font-display mb-4 flex items-center gap-2 text-[2.25rem] text-ink">
         {icon}
         {t(title)}
       </h2>
@@ -503,12 +507,12 @@ async function Section({ title, icon, children }: { title: string; icon?: React.
 async function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   const { t } = await getT();
   return (
-    <div className="rounded-lg border border-line bg-surface p-3">
-      <dt className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">
+    <div className="rounded-2xl bg-surface p-4">
+      <dt className="flex items-center gap-1.5 text-sm font-semibold text-muted">
         {icon}
         {t(label)}
       </dt>
-      <dd className="mt-1 text-slate-800">{value}</dd>
+      <dd className="mt-1 text-ink">{value}</dd>
     </div>
   );
 }

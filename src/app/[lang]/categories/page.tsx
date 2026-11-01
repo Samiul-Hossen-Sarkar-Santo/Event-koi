@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Container, PageHeader, Skeleton } from "@/components/ui/misc";
-import { CategoryIcon } from "@/components/events/category-icon";
+import { ArrowRight } from "lucide-react";
+import { posterTone } from "@/components/events/poster";
+import { formatNumber } from "@/lib/datetime";
 import { listActiveCategories } from "@/server/services/categories";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,33 +19,47 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function CategoriesPage() {
   return (
-    <Container className="py-10">
-      <PageHeader title="Categories" description="Pick a type of event to see what is coming up." />
-      <Suspense fallback={<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>}>
-        <Grid />
+    <Container className="py-12 sm:py-16">
+      <PageHeader title="Categories" description="Pick your kind of event and see what is coming up." />
+      <Suspense fallback={<div className="space-y-3">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-card" />)}</div>}>
+        <List />
       </Suspense>
     </Container>
   );
 }
 
-async function Grid() {
-  const { t } = await getT();
+/** Every category as a strip of its own poster colour, name set large. */
+async function List() {
+  const { t, lang } = await getT();
   await connection();
   const cats = await listActiveCategories();
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {cats.map((c) => (
-        <Link key={c.slug} href={`/events?category=${c.slug}`} className="flex items-start gap-4 rounded-xl border border-line bg-surface p-5 transition hover:border-brand-300 hover:shadow-sm">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl" style={{ background: `${c.color}1a`, color: c.color }}>
-            <CategoryIcon icon={c.icon} className="size-6" />
-          </span>
-          <span>
-            <span className="block font-semibold text-ink">{t(c.name)}</span>
-            {c.description && <span className="block text-sm text-slate-600">{t(c.description)}</span>}
-            <span className="mt-1 block text-xs font-medium text-brand-700">{c.eventCount ? `${c.eventCount} upcoming` : t("No upcoming events yet")}</span>
-          </span>
-        </Link>
-      ))}
-    </div>
+    <ul className="space-y-3">
+      {cats.map((c) => {
+        const tone = posterTone(c.slug);
+        return (
+          <li key={c.slug}>
+            <Link
+              href={`/events?category=${c.slug}`}
+              className="group relative flex items-center justify-between gap-4 overflow-hidden rounded-card px-6 py-6 transition-transform duration-300 hover:-translate-y-0.5 sm:px-8"
+              style={{ background: tone.bg, color: tone.ink }}
+            >
+              <span className="relative z-[1] min-w-0">
+                <span className="font-display block text-[2.6rem] sm:text-[3.75rem]">{t(c.name)}</span>
+                <span className="mt-1 block text-lg">
+                  {c.description ? `${t(c.description)} · ` : ""}
+                  <strong>{c.eventCount ? t("{count} upcoming", { count: formatNumber(c.eventCount, lang) }) : t("Nothing yet")}</strong>
+                </span>
+              </span>
+              <span className="relative z-[1] hidden shrink-0 sm:block">
+                <span className="flex size-12 items-center justify-center rounded-full bg-white/25 transition-transform duration-300 group-hover:rotate-[-30deg]">
+                  <ArrowRight className="size-5" aria-hidden />
+                </span>
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

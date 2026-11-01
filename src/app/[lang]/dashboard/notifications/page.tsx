@@ -66,7 +66,7 @@ async function Content() {
                 {!n.readAt && (
                   <form action={markNotificationReadAction}>
                     <input type="hidden" name="id" value={n.id} />
-                    <button className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100" aria-label={t("Mark “{title}” as read", { title: t(n.title) })}>
+                    <button className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-sunk" aria-label={t("Mark “{title}” as read", { title: t(n.title) })}>
                       {t("Mark read")}</button>
                   </form>
                 )}

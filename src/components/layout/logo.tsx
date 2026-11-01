@@ -1,24 +1,56 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-/** Simple koi-inspired mark: an orange fish shape inside a rounded square. */
-export function LogoMark({ className }: { className?: string }) {
+/*
+ * The Event Koi?! mark: a koi curled into a question mark, chasing the dot (the event).
+ * "Koi" is also Bangla for "where?", so the fish asks the question the site answers.
+ * Shapes are generated once (see docs/BRAND.md); keep them as plain paths.
+ */
+const KOI = {"tail": "M16.70 26.91 Q21.21 29.59 23.22 36.46 Q15.88 32.19 15.88 32.19 Q15.88 32.19 9.26 37.49 Q10.24 30.40 14.30 27.09 Z", "fins": ["M33.34 26.16 Q29.57 22.73 34.00 19.97 Q36.48 22.00 37.37 23.20 Z", "M41.15 36.80 Q43.30 41.42 47.26 38.02 Q46.07 35.05 45.18 33.84 Z"], "body": "M16.50 26.93 L16.51 25.21 L16.83 23.40 L17.44 21.76 L18.41 20.11 L19.65 18.66 L21.11 17.41 L22.75 16.36 L24.76 15.42 L26.90 14.73 L29.33 14.26 L31.78 14.07 L34.15 14.16 L36.54 14.55 L38.63 15.20 L40.28 16.04 L41.01 16.58 L41.55 17.11 L41.97 17.76 L42.17 18.38 L42.16 19.32 L42.12 19.66 L41.99 19.95 L41.61 20.06 L39.75 21.31 L34.45 24.44 L32.57 25.74 L30.93 27.08 L29.34 28.72 L28.14 30.34 L27.11 32.22 L26.43 34.09 L26.14 35.33 L26.00 36.35 L25.95 37.64 L26.01 38.83 L26.77 41.42 L27.69 43.55 L28.25 44.49 L28.84 45.26 L29.49 45.92 L30.17 46.41 L30.92 46.77 L31.63 46.95 L32.20 47.00 L33.19 46.87 L34.08 46.53 L34.98 45.96 L35.83 45.21 L36.64 44.27 L37.35 43.22 L37.99 42.01 L38.53 40.69 L38.99 39.26 L38.99 39.34 L39.29 39.09 L39.94 38.80 L42.03 37.14 L46.29 34.29 L48.32 32.80 L49.58 31.75 L50.70 30.68 L51.66 29.61 L52.44 28.59 L53.29 27.26 L54.02 25.77 L54.51 24.39 L54.86 22.93 L55.04 21.42 L55.04 19.89 L54.88 18.34 L54.58 16.93 L54.16 15.55 L53.45 13.92 L52.58 12.42 L51.55 11.07 L50.39 9.89 L49.14 8.87 L47.82 8.02 L46.46 7.33 L44.77 6.68 L43.06 6.22 L41.33 5.92 L39.59 5.78 L37.86 5.77 L35.84 5.92 L33.83 6.22 L31.86 6.67 L29.92 7.26 L27.77 8.10 L25.70 9.09 L23.74 10.23 L21.91 11.51 L20.42 12.75 L19.06 14.08 L17.84 15.52 L16.52 17.50 L15.59 19.39 L14.92 21.38 L14.53 23.47 L14.42 25.11 L14.50 27.07 L16.50 26.93 Z", "patches": ["M37.52 35.21 L37.49 34.97 L37.44 34.73 L37.37 34.50 L37.28 34.27 L37.18 34.04 L37.05 33.83 L36.91 33.61 L36.75 33.41 L36.58 33.21 L36.38 33.03 L36.18 32.85 L35.96 32.69 L35.73 32.53 L35.48 32.39 L35.23 32.27 L34.96 32.15 L34.69 32.05 L34.41 31.97 L34.12 31.90 L33.82 31.84 L33.53 31.80 L33.23 31.78 L32.93 31.77 L32.63 31.78 L32.33 31.80 L32.03 31.84 L31.74 31.90 L31.45 31.97 L31.17 32.05 L30.89 32.15 L30.63 32.27 L30.37 32.39 L30.13 32.53 L29.89 32.69 L29.67 32.85 L29.47 33.03 L29.28 33.21 L29.10 33.41 L28.94 33.61 L28.80 33.83 L28.68 34.04 L28.57 34.27 L28.48 34.50 L28.41 34.73 L28.37 34.97 L28.34 35.21 L28.33 35.45 L28.34 35.69 L28.37 35.93 L28.41 36.17 L28.48 36.41 L28.57 36.64 L28.68 36.86 L28.80 37.08 L28.94 37.29 L29.10 37.50 L29.28 37.69 L29.47 37.88 L29.67 38.06 L29.89 38.22 L30.13 38.37 L30.37 38.51 L30.63 38.64 L30.89 38.75 L31.17 38.85 L31.45 38.94 L31.74 39.01 L32.03 39.06 L32.33 39.10 L32.63 39.13 L32.93 39.13 L33.23 39.13 L33.53 39.10 L33.82 39.06 L34.12 39.01 L34.41 38.94 L34.69 38.85 L34.96 38.75 L35.23 38.64 L35.48 38.51 L35.73 38.37 L35.96 38.22 L36.18 38.06 L36.38 37.88 L36.58 37.69 L36.75 37.50 L36.91 37.29 L37.05 37.08 L37.18 36.86 L37.28 36.64 L37.37 36.41 L37.44 36.17 L37.49 35.93 L37.52 35.69 L37.53 35.45 L37.52 35.21 Z", "M53.93 19.49 L53.91 19.27 L53.86 19.06 L53.80 18.84 L53.72 18.63 L53.62 18.43 L53.51 18.23 L53.38 18.03 L53.23 17.85 L53.07 17.67 L52.90 17.50 L52.71 17.34 L52.51 17.19 L52.30 17.05 L52.08 16.92 L51.84 16.80 L51.60 16.70 L51.35 16.61 L51.09 16.53 L50.83 16.47 L50.56 16.42 L50.29 16.38 L50.02 16.36 L49.74 16.35 L49.47 16.36 L49.19 16.38 L48.92 16.42 L48.66 16.47 L48.39 16.53 L48.14 16.61 L47.88 16.70 L47.64 16.80 L47.41 16.92 L47.19 17.05 L46.97 17.19 L46.77 17.34 L46.58 17.50 L46.41 17.67 L46.25 17.85 L46.11 18.03 L45.98 18.23 L45.86 18.43 L45.77 18.63 L45.69 18.84 L45.62 19.06 L45.58 19.27 L45.55 19.49 L45.54 19.71 L45.55 19.93 L45.58 20.15 L45.62 20.37 L45.69 20.58 L45.77 20.79 L45.86 21.00 L45.98 21.20 L46.11 21.39 L46.25 21.58 L46.41 21.76 L46.58 21.93 L46.77 22.09 L46.97 22.24 L47.19 22.38 L47.41 22.51 L47.64 22.62 L47.88 22.73 L48.14 22.82 L48.39 22.89 L48.66 22.96 L48.92 23.01 L49.19 23.04 L49.47 23.07 L49.74 23.07 L50.02 23.07 L50.29 23.04 L50.56 23.01 L50.83 22.96 L51.09 22.89 L51.35 22.82 L51.60 22.73 L51.84 22.62 L52.08 22.51 L52.30 22.38 L52.51 22.24 L52.71 22.09 L52.90 21.93 L53.07 21.76 L53.23 21.58 L53.38 21.39 L53.51 21.20 L53.62 21.00 L53.72 20.79 L53.80 20.58 L53.86 20.37 L53.91 20.15 L53.93 19.93 L53.94 19.71 L53.93 19.49 Z", "M38.56 10.99 L38.54 10.84 L38.51 10.68 L38.46 10.53 L38.41 10.38 L38.34 10.23 L38.26 10.09 L38.16 9.95 L38.06 9.82 L37.94 9.69 L37.82 9.57 L37.69 9.45 L37.54 9.35 L37.39 9.25 L37.23 9.16 L37.06 9.07 L36.89 9.00 L36.71 8.93 L36.53 8.88 L36.34 8.83 L36.15 8.80 L35.96 8.77 L35.76 8.76 L35.56 8.75 L35.37 8.76 L35.17 8.77 L34.98 8.80 L34.79 8.83 L34.60 8.88 L34.42 8.93 L34.24 9.00 L34.06 9.07 L33.90 9.16 L33.74 9.25 L33.59 9.35 L33.44 9.45 L33.31 9.57 L33.18 9.69 L33.07 9.82 L32.97 9.95 L32.87 10.09 L32.79 10.23 L32.72 10.38 L32.67 10.53 L32.62 10.68 L32.59 10.84 L32.57 10.99 L32.56 11.15 L32.57 11.31 L32.59 11.46 L32.62 11.62 L32.67 11.77 L32.72 11.92 L32.79 12.07 L32.87 12.21 L32.97 12.35 L33.07 12.48 L33.18 12.61 L33.31 12.73 L33.44 12.85 L33.59 12.96 L33.74 13.06 L33.90 13.15 L34.06 13.23 L34.24 13.30 L34.42 13.37 L34.60 13.42 L34.79 13.47 L34.98 13.51 L35.17 13.53 L35.37 13.55 L35.56 13.55 L35.76 13.55 L35.96 13.53 L36.15 13.51 L36.34 13.47 L36.53 13.42 L36.71 13.37 L36.89 13.30 L37.06 13.23 L37.23 13.15 L37.39 13.06 L37.54 12.96 L37.69 12.85 L37.82 12.73 L37.94 12.61 L38.06 12.48 L38.16 12.35 L38.26 12.21 L38.34 12.07 L38.41 11.92 L38.46 11.77 L38.51 11.62 L38.54 11.46 L38.56 11.31 L38.56 11.15 L38.56 10.99 Z"], "eyes": [[28.83, 40.68], [36.02, 41.03]], "pellet": [32.2, 56.5]};
+
+type MarkProps = { className?: string; variant?: "tile" | "plain" | "mono" };
+
+export function KoiShape({ body, patch, eye, pellet }: { body: string; patch: string; eye: string; pellet: string }) {
   return (
-    <svg viewBox="0 0 32 32" className={cn("size-8", className)} aria-hidden>
-      <rect width="32" height="32" rx="9" fill="#c2410c" />
-      <path d="M7 16c3.5-5.5 9-7 13.5-4.5L25 8.5v15L20.5 20.5C16 23 10.5 21.5 7 16z" fill="#fff7ed" />
-      <circle cx="12" cy="15" r="1.4" fill="#7c2d12" />
-      <path d="M15 13.5c1.2.6 1.2 4.4 0 5" stroke="#fdba74" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+    <>
+      <path d={KOI.tail} fill={body} />
+      {KOI.fins.map((d) => (
+        <path key={d.slice(0, 12)} d={d} fill={body} />
+      ))}
+      <path d={KOI.body} fill={body} />
+      {KOI.patches.map((d) => (
+        <path key={d.slice(0, 12)} d={d} fill={patch} />
+      ))}
+      {KOI.eyes.map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r={1.25} fill={eye} />
+      ))}
+      <circle cx={KOI.pellet[0]} cy={KOI.pellet[1]} r={4.2} fill={pellet} />
+    </>
+  );
+}
+
+/** Tile: white kohaku koi on a koi-red square (app icon, header). Plain: a red koi with ink patches on any light ground. Mono: one colour (currentColor). */
+export function LogoMark({ className, variant = "tile" }: MarkProps) {
+  return (
+    <svg viewBox="0 0 64 64" className={cn("size-9", className)} aria-hidden>
+      {variant === "tile" && <rect width="64" height="64" rx="16" fill="#f04e2e" />}
+      {variant === "tile" ? (
+        <KoiShape body="#ffffff" patch="#a8231a" eye="#0e1a16" pellet="#ffc83d" />
+      ) : variant === "plain" ? (
+        <KoiShape body="#f04e2e" patch="#0e1a16" eye="#ffffff" pellet="#f04e2e" />
+      ) : (
+        <KoiShape body="currentColor" patch="currentColor" eye="var(--color-canvas)" pellet="currentColor" />
+      )}
     </svg>
   );
 }
 
 export function Logo({ className, label = "Event Koi home" }: { className?: string; label?: string }) {
   return (
-    <Link href="/" className={cn("flex shrink-0 items-center gap-2 whitespace-nowrap font-display text-lg font-extrabold tracking-tight text-ink", className)} aria-label={label}>
-      <LogoMark />
-      <span>
-        Event Koi<span className="text-brand-700">?!</span>
+    <Link href="/" className={cn("press group flex shrink-0 items-center gap-2 whitespace-nowrap text-current", className)} aria-label={label}>
+      <LogoMark className="size-9 transition-transform duration-300 group-hover:-rotate-12" />
+      <span className="font-display text-[1.65rem] leading-none tracking-normal">
+        Event Koi<span className="logo-q text-brand-600">?!</span>
       </span>
     </Link>
   );

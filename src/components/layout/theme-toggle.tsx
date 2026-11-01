@@ -72,7 +72,7 @@ export function ThemeToggle() {
   return (
     <Dropdown
       summaryLabel={t("Theme")}
-      summaryClassName="flex size-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+      summaryClassName="press hdr-link flex size-10 items-center justify-center rounded-full"
       panelClassName="w-40"
       summary={
         <>
@@ -90,7 +90,7 @@ export function ThemeToggle() {
             aria-checked={choice === value}
             onClick={() => select(value)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-slate-100",
+              "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-sunk",
               choice === value ? "font-semibold text-brand-700" : "text-slate-700",
             )}
           >

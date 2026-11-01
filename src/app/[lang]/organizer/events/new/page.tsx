@@ -38,7 +38,7 @@ async function Content() {
   return (
     <>
       <NewEventWithImport categories={categories} />
-      <section id="suggest-category" className="mt-8 scroll-mt-24 rounded-xl border border-line bg-surface p-5">
+      <section id="suggest-category" className="mt-8 scroll-mt-24 rounded-card bg-surface p-5">
         <h2 className="text-base font-semibold text-ink">{t("Suggest a new category")}</h2>
         <p className="mb-4 mt-0.5 text-sm text-slate-600">{t("If none fit, suggest one. An admin reviews suggestions. Save your event under “Other” meanwhile and change it later.")}</p>
         <SuggestCategoryForm />

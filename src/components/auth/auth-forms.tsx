@@ -46,7 +46,7 @@ export function SignupForm({ initialRole }: { initialRole: "user" | "organizer" 
               key={o.value}
               className={cn(
                 "cursor-pointer rounded-lg border p-3 text-sm transition",
-                role === o.value ? "border-brand-600 bg-brand-50 ring-2 ring-brand-600/20" : "border-line bg-surface hover:bg-slate-50",
+                role === o.value ? "border-brand-600 bg-brand-50 ring-2 ring-brand-600/20" : "border-line bg-surface hover:bg-sunk",
               )}
             >
               <input type="radio" name="role" value={o.value} checked={role === o.value} onChange={() => setRole(o.value)} className="sr-only" />

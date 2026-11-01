@@ -1,5 +1,4 @@
 import "server-only";
-import { siteConfig } from "@/config/site";
 import { publicSettings } from "../env";
 import type { MailMessage } from "./mailer";
 import { translate, type Vars } from "@/i18n/translate";
@@ -22,9 +21,9 @@ function render(to: string, subject: string, heading: string, blocks: Block[], o
         case "p":
           return `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#1f2937">${escapeHtml(b.text).replace(/\n/g, "<br>")}</p>`;
         case "quote":
-          return `<div style="margin:0 0 16px;padding:12px 16px;border-left:3px solid #f97316;background:#fff7ed;font-size:14px;line-height:1.6;color:#374151">${escapeHtml(b.text).replace(/\n/g, "<br>")}</div>`;
+          return `<div style="margin:0 0 16px;padding:12px 16px;border-left:4px solid #f04e2e;background:#fff2ee;font-size:14px;line-height:1.6;color:#374151">${escapeHtml(b.text).replace(/\n/g, "<br>")}</div>`;
         case "button":
-          return `<p style="margin:24px 0"><a href="${escapeHtml(b.url)}" style="display:inline-block;background:#ea580c;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:8px;font-size:15px">${escapeHtml(b.label)}</a></p><p style="margin:0 0 16px;font-size:12px;color:#6b7280;word-break:break-all">${escapeHtml(tr("If the button does not work, open this link:"))} ${escapeHtml(b.url)}</p>`;
+          return `<p style="margin:24px 0"><a href="${escapeHtml(b.url)}" style="display:inline-block;background:#0e1a16;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:999px;font-size:15px">${escapeHtml(b.label)}</a></p><p style="margin:0 0 16px;font-size:12px;color:#6b7280;word-break:break-all">${escapeHtml(tr("If the button does not work, open this link:"))} ${escapeHtml(b.url)}</p>`;
         case "small":
           return `<p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#6b7280">${escapeHtml(b.text)}</p>`;
       }
@@ -33,13 +32,13 @@ function render(to: string, subject: string, heading: string, blocks: Block[], o
   const footer = opts.transactional === false
     ? `${escapeHtml(tr("You can turn these emails off in your account settings:"))} <a href="${appUrl}/dashboard/settings" style="color:#6b7280">${appUrl}/dashboard/settings</a>`
     : escapeHtml(tr("You received this email because of activity on your Event Koi account."));
-  const html = `<!doctype html><html lang="${lang}"><body style="margin:0;padding:24px;background:#f3f4f6;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden">
-<tr><td style="background:#111827;padding:20px 28px"><span style="color:#ffffff;font-size:20px;font-weight:700">${escapeHtml(siteConfig.name)}</span></td></tr>
+  const html = `<!doctype html><html lang="${lang}"><body style="margin:0;padding:24px;background:#f1f3ef;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:20px;overflow:hidden">
+<tr><td style="background:#f04e2e;padding:20px 28px"><span style="color:#0e1a16;font-size:22px;font-weight:800;letter-spacing:-0.01em">Event Koi<span style="color:#ffffff">?!</span></span></td></tr>
 <tr><td style="padding:28px">
-<h1 style="margin:0 0 20px;font-size:20px;color:#111827">${escapeHtml(heading)}</h1>${htmlBlocks}
+<h1 style="margin:0 0 20px;font-size:20px;color:#0e1a16">${escapeHtml(heading)}</h1>${htmlBlocks}
 </td></tr>
-<tr><td style="padding:16px 28px;background:#f9fafb;font-size:12px;color:#6b7280;line-height:1.5">${footer}<br>${escapeHtml(operatorName)}, ${escapeHtml(operatorLocation)} &middot; <a href="${appUrl}/privacy" style="color:#6b7280">${escapeHtml(tr("Privacy Policy"))}</a></td></tr>
+<tr><td style="padding:16px 28px;background:#f1f3ef;font-size:12px;color:#6b7280;line-height:1.5">${footer}<br>${escapeHtml(operatorName)}, ${escapeHtml(operatorLocation)} &middot; <a href="${appUrl}/privacy" style="color:#6b7280">${escapeHtml(tr("Privacy Policy"))}</a></td></tr>
 </table></body></html>`;
   const text = [
     heading,

@@ -14,7 +14,7 @@ export default async function AppealPage() {
   return (
     <Container className="max-w-2xl py-12">
       <PageHeader title="Appeal a decision" description="If your account was suspended or banned and you think it was a mistake, tell us. A different moderator will review it." />
-      <div className="rounded-2xl border border-line bg-surface p-6 shadow-xs">
+      <div className="rounded-card bg-surface p-6 sm:p-8">
         <AppealForm />
       </div>
       <div className="mt-6 space-y-2 text-sm text-slate-600">

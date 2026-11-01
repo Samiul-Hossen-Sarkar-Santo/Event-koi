@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_Bengali, Plus_Jakarta_Sans } from "next/font/google";
+import { Anek_Bangla, Big_Shoulders, Public_Sans } from "next/font/google";
 import Script from "next/script";
 import { Suspense } from "react";
 import "../globals.css";
@@ -14,9 +14,11 @@ import { getT } from "@/i18n/server";
 import { LOCALES } from "@/i18n/config";
 import { THEME_SCRIPT } from "@/components/layout/theme";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
-const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], weight: ["600", "700", "800"], display: "swap" });
-const bengali = Noto_Sans_Bengali({ variable: "--font-bengali", subsets: ["bengali"], weight: ["400", "500", "600", "700"], display: "swap" });
+/* Poster face for headings, a plain public sans for reading, and Anek Bangla for Bangla in both
+   roles (condensed and heavy in headings, normal width in text). */
+const shoulders = Big_Shoulders({ variable: "--font-shoulders", subsets: ["latin"], weight: "variable", axes: ["opsz"], display: "swap" });
+const publicSans = Public_Sans({ variable: "--font-public", subsets: ["latin"], weight: "variable", display: "swap" });
+const anek = Anek_Bangla({ variable: "--font-anek", subsets: ["bengali"], weight: "variable", axes: ["wdth"], display: "swap" });
 
 const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
 const cfToken = process.env.CF_ANALYTICS_TOKEN;
@@ -46,8 +48,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#c2410c" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1120" },
+    { media: "(prefers-color-scheme: light)", color: "#f1f3ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1311" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -56,14 +58,14 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   const { lang, t } = await getT();
   return (
-    <html lang={lang} suppressHydrationWarning className={`${inter.variable} ${jakarta.variable} ${bengali.variable} h-full antialiased`}>
+    <html lang={lang} suppressHydrationWarning className={`${shoulders.variable} ${publicSans.variable} ${anek.variable} h-full antialiased`}>
       <head>
         {/* Applies the saved theme before the first paint, so there is no flash. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
         <I18nProvider lang={lang}>
-          <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow">
+          <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-canvas">
             {t("Skip to content")}
           </a>
           <Suspense fallback={null}>

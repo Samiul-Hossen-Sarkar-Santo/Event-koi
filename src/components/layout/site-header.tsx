@@ -5,6 +5,7 @@ import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 import { LanguageSwitcher } from "./language-switcher";
 import { AuthSync } from "./auth-sync";
+import { HeaderTone } from "./header-tone";
 import { Container, Avatar, Skeleton } from "@/components/ui/misc";
 import { ButtonLink } from "@/components/ui/button";
 import { Dropdown } from "@/components/ui/dropdown";
@@ -25,13 +26,14 @@ const NAV = [
 export async function SiteHeader() {
   const { t } = await getT();
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur supports-[backdrop-filter]:bg-surface/75">
-      <Container className="flex h-16 items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-6">
-          <Logo />
+    <header id="site-header" data-tone="canvas" className="site-header sticky top-0 z-40">
+      <HeaderTone />
+      <Container className="flex h-[4.25rem] items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-7">
+          <Logo label={t("Event Koi home")} />
           <nav aria-label={t("Main")} className="hidden items-center gap-1 lg:flex">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-ink">
+              <Link key={n.href} href={n.href} className="hdr-link rounded-full px-3.5 py-2 text-base font-semibold">
                 {t(n.label)}
               </Link>
             ))}
@@ -48,13 +50,13 @@ export async function SiteHeader() {
           <Dropdown
             className="lg:hidden"
             summaryLabel={t("Open menu")}
-            summaryClassName="flex size-10 items-center justify-center rounded-lg hover:bg-slate-100"
+            summaryClassName="press hdr-link flex size-10 items-center justify-center rounded-full"
             panelClassName="w-60"
             summary={<Menu className="size-5" aria-hidden />}
           >
             <nav aria-label={t("Mobile")}>
               {NAV.map((n) => (
-                <Link key={n.href} href={n.href} className="block rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                <Link key={n.href} href={n.href} className="block rounded-xl px-3 py-2.5 font-semibold text-ink hover:bg-sunk">
                   {t(n.label)}
                 </Link>
               ))}
@@ -77,7 +79,7 @@ async function UserNav() {
       <div className="flex items-center gap-1">
         <AuthSync userId={null} />
         <span className="hidden sm:block">
-          <ButtonLink href="/login" variant="ghost" size="sm">
+          <ButtonLink href="/login" variant="ghost" size="sm" className="hdr-link">
             {t("Sign in")}
           </ButtonLink>
         </span>
@@ -101,30 +103,30 @@ async function UserNav() {
       )}
       <Link
         href="/dashboard/notifications"
-        className="relative flex size-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+        className="press hdr-link relative flex size-10 items-center justify-center rounded-full"
         aria-label={unread ? t("Notifications, {count} unread", { count: unread }) : t("Notifications")}
       >
         <Bell className="size-5" aria-hidden />
         {unread > 0 && (
-          <span className="absolute right-1.5 top-1.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+          <span className="tabular absolute right-0.5 top-0.5 flex min-w-5 items-center justify-center rounded-full bg-koi px-1 text-[11px] font-bold leading-5 text-white">
             {unread > 9 ? `${formatNumber(9, lang)}+` : formatNumber(unread, lang)}
           </span>
         )}
       </Link>
       <Dropdown
         summaryLabel={t("Account menu")}
-        summaryClassName="flex items-center gap-1.5 rounded-lg p-1 hover:bg-slate-100"
+        summaryClassName="press hdr-link flex items-center gap-1.5 rounded-full p-1"
         panelClassName="w-60"
         summary={
           <>
             <Avatar name={user.name} url={user.avatarUrl} size={32} />
-            <ChevronDown className="hidden size-4 text-slate-500 sm:block" aria-hidden />
+            <ChevronDown className="hidden size-4 opacity-70 sm:block" aria-hidden />
           </>
         }
       >
         <div className="border-b border-line px-3 pb-2 pt-1">
           <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
-          <p className="truncate text-xs text-slate-500">@{user.username}</p>
+          <p className="truncate text-sm text-muted">@{user.username}</p>
         </div>
         <div className="py-1">
           <MenuLink href="/dashboard" icon={<LayoutDashboard className="size-4" />}>
@@ -145,7 +147,7 @@ async function UserNav() {
           </MenuLink>
         </div>
         <form action={logoutAction} className="border-t border-line pt-1">
-          <button type="submit" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100">
+          <button type="submit" className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-sunk">
             <LogOut className="size-4" aria-hidden /> {t("Sign out")}
           </button>
         </form>
@@ -156,8 +158,8 @@ async function UserNav() {
 
 function MenuLink({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <Link href={href} className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
-      <span className="text-slate-500" aria-hidden>
+    <Link href={href} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink hover:bg-sunk">
+      <span className="text-muted" aria-hidden>
         {icon}
       </span>
       {children}

@@ -57,7 +57,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         </Alert>
       )}
       <EventForm categories={categories} event={event} />
-      <section id="suggest-category" className="mt-8 scroll-mt-24 rounded-xl border border-line bg-surface p-5">
+      <section id="suggest-category" className="mt-8 scroll-mt-24 rounded-card bg-surface p-5">
         <h2 className="text-base font-semibold text-ink">{t("Suggest a new category")}</h2>
         <p className="mb-4 mt-0.5 text-sm text-slate-600">{t("An admin reviews suggestions.")}</p>
         <SuggestCategoryForm />

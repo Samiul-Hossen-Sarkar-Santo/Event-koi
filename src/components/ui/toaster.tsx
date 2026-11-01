@@ -24,8 +24,8 @@ export function Toaster() {
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
       {msg && (
-        <div role="status" className="pointer-events-auto flex items-center gap-2 rounded-lg bg-night px-4 py-3 text-sm font-medium text-white shadow-lg">
-          <CheckCircle2 className="size-4 text-emerald-400" aria-hidden />
+        <div role="status" className="pointer-events-auto flex items-center gap-2 rounded-full bg-night px-5 py-3 text-sm font-semibold text-white shadow-[0_16px_40px_-12px_rgb(14_26_22_/_0.5)]">
+          <CheckCircle2 className="size-4 text-gold" aria-hidden />
           {t(msg)}
         </div>
       )}

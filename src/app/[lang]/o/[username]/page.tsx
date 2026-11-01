@@ -54,28 +54,28 @@ async function Content({ params }: { params: Promise<{ username: string }> }) {
   const name = profile.organization || profile.name;
   return (
     <>
-      <div className="flex flex-wrap items-start gap-5 rounded-2xl border border-line bg-surface p-6">
-        <Avatar name={name} url={profile.avatarUrl} size={72} />
+      <div className="flex flex-wrap items-start gap-6 rounded-card bg-night p-6 text-white sm:p-10">
+        <Avatar name={name} url={profile.avatarUrl} size={96} />
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold text-ink">{name}</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="font-display text-[2.75rem] sm:text-[4rem]">{name}</h1>
+          <p className="mt-1 text-night-muted">
             @{profile.username} {t("· on Event Koi since")}{" "}{formatDate(profile.createdAt, lang)}
           </p>
-          {profile.bio && <p className="mt-3 max-w-2xl whitespace-pre-line text-slate-700">{profile.bio}</p>}
+          {profile.bio && <p className="mt-4 max-w-2xl whitespace-pre-line text-lg">{profile.bio}</p>}
           {profile.website && (
-            <a href={profile.website} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex items-center gap-1.5 text-sm text-brand-700 hover:underline">
+            <a href={profile.website} target="_blank" rel="noopener noreferrer nofollow" className="mt-3 inline-flex items-center gap-1.5 font-semibold text-gold hover:underline">
               <Globe className="size-4" aria-hidden /> {t("Website")}</a>
           )}
         </div>
         {viewer?.id !== profile.id && <ReportForm targetType="user" targetId={profile.id} signedIn={Boolean(viewer)} returnTo={`/o/${profile.username}`} label="Report" />}
       </div>
-      <section className="mt-10">
-        <h2 className="mb-4 text-xl font-bold text-ink">{t("Upcoming events")}</h2>
+      <section className="mt-16">
+        <h2 className="font-display mb-8 text-[2.75rem] text-ink sm:text-[3.5rem]">{t("Upcoming events")}</h2>
         {upcoming.length ? <EventGrid events={upcoming} categories={map} now={now} /> : <EmptyState title="No upcoming events right now" />}
       </section>
       {past.length > 0 && (
-        <section className="mt-12">
-          <h2 className="mb-4 text-xl font-bold text-ink">{t("Past events")}</h2>
+        <section className="mt-20">
+          <h2 className="font-display mb-8 text-[2.75rem] text-ink sm:text-[3.5rem]">{t("Past events")}</h2>
           <EventGrid events={past.slice(0, 12)} categories={map} now={now} />
         </section>
       )}

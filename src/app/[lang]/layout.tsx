@@ -9,6 +9,8 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { VerifyBanner } from "@/components/layout/verify-banner";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { Toaster } from "@/components/ui/toaster";
+import { VisitBeacon } from "@/components/layout/visit-beacon";
+import { WelcomeDialog } from "@/components/layout/welcome-dialog";
 import { I18nProvider } from "@/i18n/client";
 import { getT } from "@/i18n/server";
 import { LOCALES } from "@/i18n/config";
@@ -80,6 +82,8 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
           </main>
           <SiteFooter />
           <Toaster />
+          <VisitBeacon />
+          <WelcomeDialog />
         </I18nProvider>
         {cfToken && (
           <Script src="https://static.cloudflareinsights.com/beacon.min.js" strategy="afterInteractive" data-cf-beacon={JSON.stringify({ token: cfToken })} />

@@ -72,7 +72,7 @@ export type EventCardDTO = {
 };
 
 /** An event as its organizer sees it, with private counters. */
-export type OrganizerEventDTO = EventCardDTO & { registrationClicks: number };
+export type OrganizerEventDTO = EventCardDTO & { registrationClicks: number; myRole: "owner" | "admin" | "moderator" };
 
 /** One saved edit of an event, for moderators. */
 export type EventRevisionDTO = {

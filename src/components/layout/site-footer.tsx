@@ -100,9 +100,9 @@ export async function SiteFooter() {
           </p>
         </div>
       </Container>
-      {/* The name, too big for the screen, cut by the bottom edge. */}
-      <div aria-hidden className="pointer-events-none mt-6 select-none overflow-hidden">
-        <p className="font-display translate-y-[18%] whitespace-nowrap px-3 text-[26vw] leading-[0.8] text-white/95 sm:text-[24.5vw]">
+      {/* The name, set as wide as the page. */}
+      <div aria-hidden className="pointer-events-none select-none px-3 pb-4 pt-10 sm:px-6 sm:pb-6">
+        <p className="font-display whitespace-nowrap text-center text-[19.2vw] leading-[0.8] text-white/95">
           Event Koi<span className="text-brand-500">?!</span>
         </p>
       </div>

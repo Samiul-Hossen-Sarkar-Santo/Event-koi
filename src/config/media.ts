@@ -7,15 +7,6 @@
 export type MediaCredit = { key: string; title: string; creator: string; license: string; licenseUrl: string; page: string; alt: string };
 
 export const MEDIA = {
-  koiLoop: {
-    key: "koiLoop",
-    title: "Koi in a pond in Japan, autumn",
-    creator: "Nesnad",
-    license: "CC BY-SA 3.0",
-    licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
-    page: "https://commons.wikimedia.org/wiki/File:Koiinapond-swimming-fall-2011.ogv",
-    alt: "Koi swimming in a pond under floating maple leaves",
-  },
   icpc: {
     key: "icpc",
     title: "ICPC Dhaka Regional 2024 at Daffodil International University",

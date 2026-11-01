@@ -1,5 +1,5 @@
 import { Schema, model, models, type Model, type Types } from "mongoose";
-import { EVENT_MODES, EVENT_STATUSES, REMOVAL_KINDS, SPONSOR_TIERS, type EventMode, type EventStatus, type RemovalKind, type SponsorTier, type TrafficSource } from "@/lib/constants";
+import { EVENT_MODES, EVENT_STATUSES, EVENT_TEAM_ROLES, REMOVAL_KINDS, SPONSOR_TIERS, type EventMode, type EventTeamRole, type EventStatus, type RemovalKind, type SponsorTier, type TrafficSource } from "@/lib/constants";
 
 export interface IEvent {
   _id: Types.ObjectId;
@@ -8,7 +8,10 @@ export interface IEvent {
   summary: string;
   description: string;
   category: string; // category slug
+  /** The owner: the account that posted the event (or received it by handover). Shown publicly. */
   organizer: Types.ObjectId;
+  /** Co-organizers with their own role on this event (see src/lib/event-team.ts for what each role can do). */
+  team: { user: Types.ObjectId; role: EventTeamRole; addedBy?: Types.ObjectId | null; addedAt: Date }[];
   startAt: Date;
   endAt?: Date | null;
   registrationDeadline?: Date | null;
@@ -46,6 +49,18 @@ const eventSchema = new Schema<IEvent>(
     description: { type: String, required: true, maxlength: 10000 },
     category: { type: String, required: true, trim: true, lowercase: true },
     organizer: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    team: {
+      type: [
+        {
+          user: { type: Schema.Types.ObjectId, ref: "User", required: true },
+          role: { type: String, enum: EVENT_TEAM_ROLES, required: true },
+          addedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+          addedAt: { type: Date, default: Date.now },
+          _id: false,
+        },
+      ],
+      default: [],
+    },
     startAt: { type: Date, required: true },
     endAt: { type: Date, default: null },
     registrationDeadline: { type: Date, default: null },
@@ -114,6 +129,7 @@ eventSchema.index({ status: 1, registrationDeadline: 1 });
 eventSchema.index({ status: 1, "stats.views": -1 });
 eventSchema.index({ status: 1, "stats.trend": -1 });
 eventSchema.index({ organizer: 1, createdAt: -1 });
+eventSchema.index({ "team.user": 1 });
 eventSchema.index({ "removalRequest.at": 1 }, { sparse: true });
 eventSchema.index(
   { title: "text", summary: "text", description: "text", venue: "text", city: "text" },

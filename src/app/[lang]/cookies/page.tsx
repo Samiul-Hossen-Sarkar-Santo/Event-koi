@@ -53,7 +53,9 @@ export default function CookiesPage() {
       </p>
 
       <p>
-        Your theme choice (light, dark or system) is saved in your browser&apos;s local storage under <code>ek_theme</code>. It never leaves your device and is not sent to us.
+        Your theme choice (light, dark or system) is saved in your browser&apos;s local storage under <code>ek_theme</code>, and <code>ek_welcome_seen</code> remembers that you
+        closed the welcome message so it is not shown again. A per-tab marker, <code>ek_visit</code> (session storage, cleared when you close the tab), stops one visit being counted
+        twice. None of these leave your device or identify you.
       </p>
 
       <H2 id="analytics">Analytics</H2>

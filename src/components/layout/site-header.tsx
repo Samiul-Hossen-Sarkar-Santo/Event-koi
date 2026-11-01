@@ -20,6 +20,7 @@ const NAV = [
   { href: "/events", label: msg("Browse events") },
   { href: "/events?when=this_week", label: msg("This week") },
   { href: "/organizers", label: msg("For organizers") },
+  { href: "/about", label: msg("About") },
   { href: "/help", label: msg("Help") },
 ];
 

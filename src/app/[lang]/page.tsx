@@ -12,8 +12,9 @@ import { listActiveCategories } from "@/server/services/categories";
 import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
-import { formatNumber, formatShortDate, relativeTime } from "@/lib/datetime";
+import { formatNumber, formatShortDate } from "@/lib/datetime";
 import { MEDIA } from "@/config/media";
+import { LogoMark } from "@/components/layout/logo";
 
 const LEAD = msg("Every hackathon, CPC, bizcomp, quiz and olympiad in Bangladesh, on one page. Find it, save it, and never miss a deadline again.");
 
@@ -41,13 +42,12 @@ export default async function HomePage() {
             </Suspense>
           </div>
           <div className="relative mt-10 flex flex-col lg:col-span-4 lg:mt-0">
-            <figure className="swim relative z-0 mx-auto mb-8 aspect-square w-[56vw] max-w-[420px] overflow-hidden rounded-full bg-night sm:w-[46vw] lg:mx-0 lg:ml-auto lg:w-full">
-              <video autoPlay muted loop playsInline preload="metadata" poster="/images/koi-pond-poster.webp" className="size-full object-cover" aria-label={t(MEDIA.koiLoop.alt)}>
-                <source src="/images/koi-pond-loop.webm" type="video/webm" />
-                <source src="/images/koi-pond-loop.mp4" type="video/mp4" />
-              </video>
-            </figure>
-            <div className="mt-auto">
+            <div className="hidden lg:block">
+              <Suspense fallback={<LogoMark variant="tile" className="swim ml-auto size-56 rotate-6" />}>
+                <NextUpTickets />
+              </Suspense>
+            </div>
+            <div className="mt-auto lg:pt-10">
               <p className="hidden text-xl font-medium leading-snug lg:block">{t(LEAD)}</p>
               <div className="hidden lg:block">
                 <HeroSearch />
@@ -225,27 +225,82 @@ async function ClosingSoon() {
             className="drift hidden aspect-square w-48 shrink-0 rotate-6 rounded-full object-cover sm:block lg:w-64"
           />
         </div>
-        <ul>
-          {events.map((e) => (
-            <li key={e.id}>
-              <Link
-                href={`/events/${e.slug}`}
-                className="group grid gap-x-8 gap-y-1 py-3 transition-colors hover:text-gold sm:grid-cols-[1fr_auto] sm:items-baseline"
-              >
-                <span className="font-display truncate text-[2.6rem] sm:text-[3.25rem] lg:text-[5rem]">{e.title}</span>
-                <span className="tabular flex items-baseline gap-3 text-lg sm:justify-end">
-                  <span className="font-bold text-gold">{t("closes {when}", { when: relativeTime(e.registrationDeadline, now, lang) })}</span>
-                  <span className="text-night-muted group-hover:text-gold">{formatShortDate(e.registrationDeadline, lang)}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
+        <ul className="space-y-3">
+          {events.map((e) => {
+            const left = countdown(e.registrationDeadline!, now);
+            const where = e.mode === "online" ? t("Online") : e.city || e.venue;
+            return (
+              <li key={e.id}>
+                <Link
+                  href={`/events/${e.slug}`}
+                  className="group grid grid-cols-[4.5rem_1fr] items-center gap-x-5 gap-y-1 rounded-card bg-night-2 px-5 py-4 transition-colors hover:bg-[#1c5a4b] sm:grid-cols-[6rem_1fr_auto] sm:px-6"
+                >
+                  <span className="row-span-2 flex flex-col items-center justify-center rounded-2xl bg-gold px-2 py-2 text-gold-ink sm:row-span-1">
+                    <span className="tabular font-display text-[2.4rem] sm:text-[2.75rem]">{formatNumber(left.n, lang)}</span>
+                    <span className="-mt-0.5 text-xs font-bold">{t(left.unit === "days" ? (left.n === 1 ? "day left" : "days left") : left.n === 1 ? "hour left" : "hours left")}</span>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="line-clamp-2 text-xl font-bold leading-snug sm:text-2xl">{e.title}</span>
+                    <span className="mt-1 block text-night-muted">
+                      {[e.organizer.organization || e.organizer.name, where].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="col-start-2 text-sm font-semibold text-gold sm:col-start-auto sm:text-right sm:text-base">
+                    {t("Register by {date}", { date: formatShortDate(e.registrationDeadline, lang) })}
+                    <ArrowUpRight className="ml-1 inline size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
         <Link href="/events?sort=deadline" className="mt-8 inline-flex items-center gap-1.5 font-bold underline decoration-gold decoration-2 underline-offset-[6px] hover:text-gold">
           {t("See all deadlines")} <ArrowRight className="size-4" aria-hidden />
         </Link>
       </Container>
     </section>
+  );
+}
+
+/** Whole days left (or hours, on the last day), rounded up so "closes tonight" never shows 0. */
+function countdown(deadline: Date, now: Date): { n: number; unit: "days" | "hours" } {
+  const ms = Math.max(0, deadline.getTime() - now.getTime());
+  if (ms < 86400_000) return { n: Math.max(1, Math.ceil(ms / 3600_000)), unit: "hours" };
+  return { n: Math.ceil(ms / 86400_000), unit: "days" };
+}
+
+/** The hero's right side on wide screens: the next deadlines as a little stack of tickets. */
+async function NextUpTickets() {
+  await connection();
+  const { t, lang } = await getT();
+  const events = await listUpcoming({ limit: 3, sort: "deadline" });
+  if (!events.length) return <LogoMark variant="tile" className="swim ml-auto size-56 rotate-6" />;
+  const now = new Date();
+  const tilt = ["-rotate-3", "rotate-2", "-rotate-1"];
+  return (
+    <div>
+      <p className="mb-3 text-right font-semibold">{t("Closing next")}</p>
+      <ul className="space-y-2">
+        {events.map((e, i) => {
+          const left = countdown(e.registrationDeadline!, now);
+          return (
+            <li key={e.id} className={cn("relative transition-transform duration-300 hover:z-10 hover:rotate-0 hover:scale-[1.03]", tilt[i])} style={{ zIndex: 3 - i }}>
+              <Link href={`/events/${e.slug}`} className="block rounded-2xl bg-[#fbfaf6] p-4 text-[#0e1a16]">
+                <span className="flex items-start justify-between gap-3">
+                  <span className="line-clamp-2 font-bold leading-snug">{e.title}</span>
+                  <span className="tabular shrink-0 rounded-full bg-[#ffc83d] px-2.5 py-0.5 text-sm font-bold">
+                    {t(left.unit === "days" ? "{n}d left" : "{n}h left", { n: formatNumber(left.n, lang) })}
+                  </span>
+                </span>
+                <span className="mt-1 block text-sm text-[#4a5a54]">
+                  {formatShortDate(e.startAt, lang)} · {e.mode === "online" ? t("Online") : e.city || e.venue}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -344,38 +399,32 @@ async function OrganizerShowcase() {
 async function HowItWorks() {
   const { t } = await getT();
   const steps = [
-    { line: msg("First, post it in five minutes."), text: msg("Paste a Facebook link or your poster text and we fill in the form for you.") },
-    { line: msg("Then share one link everywhere."), text: msg("It looks good in every group chat, with the date and deadline right there.") },
-    { line: msg("Answer questions once."), text: msg("Publish the good answers on the page and stop replying to the same message forty times.") },
-    { line: msg("Watch the clicks roll in."), text: msg("See views, saves and registration clicks for every event, day by day.") },
+    { line: msg("Post it in five minutes"), text: msg("Paste a Facebook link or your poster text and we fill in the form for you.") },
+    { line: msg("Share one link"), text: msg("It looks good in every group chat, with the date and deadline right there.") },
+    { line: msg("Answer questions once"), text: msg("Publish the good answers on the page and stop replying to the same message forty times.") },
+    { line: msg("See what works"), text: msg("See views, saves and registration clicks for every event, day by day.") },
   ];
-  const starts = ["lg:col-start-1", "lg:col-start-3", "lg:col-start-5", "lg:col-start-7"];
   return (
-    <section className="relative overflow-hidden py-20 sm:py-28">
-      <Container className="relative">
-        <ol className="grid gap-y-12 lg:grid-cols-12 lg:gap-y-14">
-          {steps.map((s, i) => (
-            <li key={s.line} className={cn("rise lg:col-span-6", starts[i])}>
-              {i === 0 ? (
-                <h2 className="font-display text-[2.5rem] text-ink sm:text-[3.25rem] lg:text-[4.5rem]">{t(s.line)}</h2>
-              ) : (
-                <p className={cn("font-display text-[2.5rem] sm:text-[3.25rem] lg:text-[4.5rem]", i === steps.length - 1 ? "text-brand-600" : "text-ink")}>{t(s.line)}</p>
-              )}
-              <p className="mt-3 max-w-[34ch] text-lg text-ink">{t(s.text)}</p>
+    <section className="py-20 sm:py-28">
+      <Container className="grid gap-12 lg:grid-cols-12 lg:gap-10">
+        <div className="rise lg:col-span-5">
+          <h2 className="font-display text-[3rem] text-ink sm:text-[4rem]">{t("How posting works")}</h2>
+          <p className="mt-4 max-w-md text-lg text-ink">{t("Free for clubs and societies, and quicker than designing the poster.")}</p>
+          <div className="mt-10 grid max-w-md grid-cols-2 gap-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/math-olympiad-dhaka-640.webp" width={640} height={360} alt={t(MEDIA.mathOlympiad.alt)} loading="lazy" className="aspect-[4/5] w-full -rotate-3 rounded-card object-cover" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/rubik-cube-dhaka-640.webp" width={640} height={427} alt={t(MEDIA.rubik.alt)} loading="lazy" className="aspect-[4/5] w-full translate-y-5 rotate-2 rounded-card object-cover" />
+          </div>
+        </div>
+        <ul className="grid content-start gap-4 sm:grid-cols-2 lg:col-span-7">
+          {steps.map((s) => (
+            <li key={s.line} className="rise rounded-card bg-surface p-6">
+              <h3 className="text-xl font-bold text-ink">{t(s.line)}</h3>
+              <p className="mt-2 text-ink">{t(s.text)}</p>
             </li>
           ))}
-        </ol>
-        <div className="mt-14 grid items-end gap-6 lg:absolute lg:bottom-0 lg:left-8 lg:mt-0 lg:w-[30%] lg:grid-cols-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/math-olympiad-dhaka-640.webp" width={640} height={360} alt={t(MEDIA.mathOlympiad.alt)} loading="lazy" className="aspect-[4/5] w-full -rotate-3 rounded-card object-cover" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/rubik-cube-dhaka-640.webp" width={640} height={427} alt={t(MEDIA.rubik.alt)} loading="lazy" className="aspect-[4/5] w-full rotate-2 rounded-card object-cover" />
-        </div>
-        <div className="mt-12 lg:ml-[calc(6/12*100%)] lg:mt-16">
-          <ButtonLink href="/signup?role=organizer" variant="koi" size="lg">
-            {t("Create an organizer account")} <ArrowUpRight className="size-5" aria-hidden />
-          </ButtonLink>
-        </div>
+        </ul>
       </Container>
     </section>
   );

@@ -424,3 +424,40 @@ const dailySchema = new Schema<IEventDailyStat>({
 dailySchema.index({ event: 1, day: 1 }, { unique: true });
 dailySchema.index({ date: 1 }, { expireAfterSeconds: 400 * DAY, name: "daily_ttl" });
 export const EventDailyStat = getModel<IEventDailyStat>("EventDailyStat", dailySchema);
+
+/**
+ * Site-wide traffic, one row per Bangladesh calendar day: every visit (a browser session that
+ * opened the site) and unique visitors. Only counts, no personal data. Kept forever so the
+ * all-time total stays right.
+ */
+export interface ISiteDailyStat {
+  day: string; // YYYY-MM-DD in Asia/Dhaka
+  visits: number;
+  visitors: number;
+}
+
+const siteDailySchema = new Schema<ISiteDailyStat>({
+  day: { type: String, required: true },
+  visits: { type: Number, default: 0 },
+  visitors: { type: Number, default: 0 },
+});
+siteDailySchema.index({ day: 1 }, { unique: true });
+export const SiteDailyStat = getModel<ISiteDailyStat>("SiteDailyStat", siteDailySchema);
+
+/** Who has been counted today (hashed visitor key), so each person counts once per day. Expires after 2 days. */
+export interface ISiteVisitor {
+  day: string;
+  visitor: string;
+  createdAt: Date;
+}
+
+const siteVisitorSchema = new Schema<ISiteVisitor>(
+  {
+    day: { type: String, required: true },
+    visitor: { type: String, required: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+);
+siteVisitorSchema.index({ day: 1, visitor: 1 }, { unique: true });
+siteVisitorSchema.index({ createdAt: 1 }, { expireAfterSeconds: 2 * DAY, name: "site_visitor_ttl" });
+export const SiteVisitor = getModel<ISiteVisitor>("SiteVisitor", siteVisitorSchema);

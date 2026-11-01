@@ -81,14 +81,14 @@ export function FormMessage({ className }: { className?: string }) {
   if (state.ok) {
     if (toastMode) return null;
     return (
-      <div role="status" className={cn("col-span-full mb-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800", className)}>
+      <div role="status" className={cn("col-span-full mb-4 flex items-start gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800", className)}>
         <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>{t(state.message ?? "")}</span>
       </div>
     );
   }
   return (
-    <div role="alert" className={cn("col-span-full mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800", className)}>
+    <div role="alert" className={cn("col-span-full mb-4 flex items-start gap-2 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800", className)}>
       <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>{t(state.error)}</span>
     </div>

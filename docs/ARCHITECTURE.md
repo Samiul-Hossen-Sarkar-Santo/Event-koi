@@ -106,3 +106,34 @@ Light, dark or system. The choice is stored in `localStorage` (`ek_theme`) and a
 - Admins can suspend, restore or delete any event directly from **Admin → Events**; the organizer is notified with the reason.
 - Account deletion: participants (no events) are deleted immediately. Anyone who has organized an event gets a pending request instead, reviewed in **Admin → Requests**. If it looks like a scam, decline and suspend or ban the account so the events stay as evidence.
 - Banning an organizer suspends all their live events at once (kept as evidence, hidden from the public). Lifting the ban restores exactly those events.
+
+## Event teams (co-organizers)
+
+Each event has one owner (`Event.organizer`, shown publicly) and an optional `team` of up to 10
+people, each with a role. The rules live in `src/lib/event-team.ts`; database work in
+`src/server/services/event-team.ts`; the page is `/organizer/events/[id]/team`.
+
+| Role | Can |
+| --- | --- |
+| Owner | everything: edit, Q&A, sponsor inquiries, stats, manage the whole team, hand the event over, ask an admin to unpublish or delete |
+| Event admin | edit, Q&A, sponsor inquiries, stats, add or remove moderators |
+| Event moderator | Q&A and stats |
+
+- Team members need an active organizer account with a confirmed email.
+- Handing over makes a team member the owner; the previous owner stays as an event admin. Questions and sponsor inquiries move with the event.
+- New questions and inquiries notify the owner and every team member allowed to handle them.
+- When an owner deletes their account, events with a team pass to the first event admin (or moderator) instead of being deleted.
+- To claim a listing you added for someone else: add them to the team, then hand it over.
+
+## Site traffic
+
+`VisitBeacon` posts to `/api/visit` once per browser tab session. Bots and admins are not counted,
+and one address can add at most 60 visits an hour. Unique visitors are counted per day with the same
+one-way visitor hash used for event views, kept for 2 days (`SiteVisitor`); daily totals
+(`SiteDailyStat`) are kept forever. The admin overview shows the totals, a 30-day chart, engagement and
+traffic sources.
+
+## First-visit welcome
+
+`WelcomeDialog` opens once per browser (localStorage `ek_welcome_seen`) with the community note and
+the notice for organizers whose events were added before launch.

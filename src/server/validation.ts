@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   CATEGORY_ICONS,
   EVENT_MODES,
+  EVENT_TEAM_ROLES,
   INQUIRY_STATUSES,
   LIMITS,
   REPORT_REASONS,
@@ -357,4 +358,15 @@ export const deletionDecisionSchema = z.object({
 export const appealDecisionSchema = z.object({
   decision: z.enum(["approved", "rejected"]),
   response: optionalText(2000),
+});
+
+export const teamAddSchema = z.object({
+  member: z.string().trim().min(2, "Enter a username or email").max(254),
+  role: z.enum(EVENT_TEAM_ROLES),
+});
+
+export const teamRoleSchema = z.object({ role: z.enum(EVENT_TEAM_ROLES) });
+
+export const teamTransferSchema = z.object({
+  confirm: z.string().trim().refine((v) => v.toUpperCase() === "HAND OVER", { message: "Type HAND OVER to confirm" }),
 });

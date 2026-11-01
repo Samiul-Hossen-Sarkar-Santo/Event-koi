@@ -339,3 +339,90 @@ describe("rate limiting", () => {
     expect(results).toEqual([true, true, true, false]);
   });
 });
+
+describe("event teams", () => {
+  it("gives admins and moderators the right access, and hands events over", async () => {
+    const { addTeamMember, changeTeamRole, removeTeamMember, transferOwnership, listTeam } = await import("@/server/services/event-team");
+    const { listOrganizerEvents } = await import("@/server/services/events");
+    const { listOrganizerQuestions, listOrganizerInquiries, createInquiry } = await import("@/server/services/engagement");
+    const owner = await makeUser("organizer", "Owner");
+    const helper = await makeUser("organizer", "Helper");
+    const mod = await makeUser("organizer", "Mod");
+    const outsider = await makeUser("organizer", "Out");
+    const participant = await makeUser("user", "Part");
+    const ev = await createEvent(owner, eventInput({ publish: "publish" }), null);
+
+    // Members need an organizer account; strangers cannot manage the team.
+    await expect(addTeamMember(owner, ev.id, participant.username, "moderator")).rejects.toThrow(/organizer account/);
+    await expect(addTeamMember(outsider, ev.id, helper.username, "admin")).rejects.toThrow(/permission/);
+
+    await addTeamMember(owner, ev.id, `@${helper.username}`, "admin");
+    await expect(addTeamMember(owner, ev.id, helper.username, "moderator")).rejects.toThrow(/already/);
+    // Event admins may add moderators but not other admins.
+    await expect(addTeamMember(helper, ev.id, outsider.username, "admin")).rejects.toThrow(/only add moderators/);
+    await addTeamMember(helper, ev.id, mod.username, "moderator");
+
+    // Admin edits; moderator cannot, but sees the event and its questions, not sponsor inquiries.
+    await expect(updateEvent(helper, ev.id, eventInput({ title: "Renamed by admin", publish: "publish" }), null)).resolves.toBeTruthy();
+    await expect(updateEvent(mod, ev.id, eventInput({ publish: "publish" }), null)).rejects.toThrow(/own events/);
+    await expect(getEventForEdit(ev.id, mod)).rejects.toThrow();
+    expect((await listOrganizerEvents(mod.id)).map((e) => e.myRole)).toEqual(["moderator"]);
+    await askQuestion(participant, ev.id, "Can first years join?");
+    await expect(askQuestion(mod, ev.id, "Self question")).rejects.toThrow(/own event/);
+    expect(await listOrganizerQuestions(mod, "pending")).toHaveLength(1);
+    await createInquiry(ev.id, { company: "Acme Ltd", contactName: "A", email: "a@acme.dev", phone: "", message: "We would like to sponsor." });
+    expect(await listOrganizerInquiries(helper, false)).toHaveLength(1);
+    expect(await listOrganizerInquiries(mod, false)).toHaveLength(0);
+    expect(await getOwnerStats(ev.id, mod.id)).toBeTruthy();
+    expect(await getOwnerStats(ev.id, outsider.id)).toBeNull();
+
+    // Only the owner can request removal or hand over; admins cannot remove other admins.
+    await expect(requestEventRemoval(helper, ev.id, "delete", "Duplicate of another listing")).rejects.toThrow();
+    await expect(removeTeamMember(mod, ev.id, helper.id)).rejects.toThrow(/Only the owner/);
+    await changeTeamRole(owner, ev.id, mod.id, "admin");
+
+    // Hand over: helper becomes owner, previous owner stays as an event admin, inbox follows.
+    await expect(transferOwnership(helper, ev.id, helper.id)).rejects.toThrow(/permission/);
+    await transferOwnership(owner, ev.id, helper.id);
+    const after = await Event.findById(ev.id).lean();
+    expect(String(after!.organizer)).toBe(helper.id);
+    expect(after!.team.find((m) => String(m.user) === owner.id)?.role).toBe("admin");
+    expect(String((await Question.findOne({ event: ev.id }).lean())!.organizer)).toBe(helper.id);
+    const team = await listTeam(owner, ev.id);
+    expect(team.myRole).toBe("admin");
+
+    // Anyone can leave.
+    await removeTeamMember(mod, ev.id, mod.id);
+    expect((await listTeam(helper, ev.id)).members.map((m) => m.role).sort()).toEqual(["admin", "owner"]);
+  });
+
+  it("passes an event to its team when the owner deletes their account", async () => {
+    const { addTeamMember } = await import("@/server/services/event-team");
+    const { purgeAccount } = await import("@/server/services/account");
+    const owner = await makeUser("organizer", "Leaver");
+    const heir = await makeUser("organizer", "Heir");
+    const kept = await createEvent(owner, eventInput({ publish: "publish" }), null);
+    const solo = await createEvent(owner, eventInput({ title: "Solo event", publish: "publish" }), null);
+    await addTeamMember(owner, kept.id, heir.username, "moderator");
+    await purgeAccount(owner.id);
+    const k = await Event.findById(kept.id).lean();
+    expect(String(k!.organizer)).toBe(heir.id);
+    expect(k!.team).toHaveLength(0);
+    expect(await Event.findById(solo.id)).toBeNull();
+  });
+});
+
+describe("site traffic", () => {
+  it("counts visits and unique visitors per day", async () => {
+    const { recordSiteVisit, siteKpis } = await import("@/server/services/site-stats");
+    const now = new Date("2031-01-10T08:00:00Z");
+    await recordSiteVisit("a:1", now);
+    await recordSiteVisit("a:1", now);
+    await recordSiteVisit("a:2", now);
+    const k = await siteKpis(now);
+    expect(k.visits.allTime).toBe(3);
+    expect(k.visits.today).toBe(3);
+    expect(k.visits.todayVisitors).toBe(2);
+    expect(k.daily).toHaveLength(30);
+  });
+});

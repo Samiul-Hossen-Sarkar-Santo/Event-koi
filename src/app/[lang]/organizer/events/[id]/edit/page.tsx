@@ -11,6 +11,8 @@ import { requireOrganizer } from "@/server/auth/session";
 import { getEventForEdit } from "@/server/services/events";
 import { listActiveCategories } from "@/server/services/categories";
 import { AppError } from "@/server/errors";
+import { ButtonLink } from "@/components/ui/button";
+import { Users } from "lucide-react";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -35,6 +37,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     if (err instanceof AppError) notFound();
     throw err;
   }
+  const myRole = (event as typeof event & { myRole?: string }).myRole;
   const categories = await listActiveCategories();
   // Keep the current category selectable even if it was deactivated since.
   if (!categories.some((c) => c.slug === event.category)) {
@@ -44,6 +47,11 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     <>
       <PageHeader
         title={t("Edit event")}
+        actions={
+          <ButtonLink href={`/organizer/events/${event.id}/team`} variant="outline">
+            <Users className="size-4" aria-hidden /> {t("Team")}
+          </ButtonLink>
+        }
         description={
           <Link href={`/events/${event.slug}`} className="text-brand-700 hover:underline">
             {t("View event page")}
@@ -59,9 +67,10 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       <EventForm categories={categories} event={event} />
       <section id="suggest-category" className="mt-8 scroll-mt-24 rounded-card bg-surface p-5">
         <h2 className="text-base font-semibold text-ink">{t("Suggest a new category")}</h2>
-        <p className="mb-4 mt-0.5 text-sm text-slate-600">{t("An admin reviews suggestions.")}</p>
+        <p className="mb-4 mt-0.5 text-sm text-muted">{t("An admin reviews suggestions.")}</p>
         <SuggestCategoryForm />
       </section>
+      {myRole === "owner" && (
       <div className="mt-8">
         <RemovalRequestForm
           id={event.id}
@@ -71,6 +80,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           request={event.removalRequest ? { ...event.removalRequest, at: event.removalRequest.at.toISOString() } : null}
         />
       </div>
+      )}
     </>
   );
 }

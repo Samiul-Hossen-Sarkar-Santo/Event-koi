@@ -173,6 +173,10 @@ export const EVENT_FIELD_LABELS: Record<string, string> = {
   status: msg("Status"),
 };
 
+/** Roles a co-organizer can have on one event. The owner is stored separately (Event.organizer). */
+export const EVENT_TEAM_ROLES = ["admin", "moderator"] as const;
+export type EventTeamRole = (typeof EVENT_TEAM_ROLES)[number];
+
 export const LIMITS = {
   eventsPerPage: 12,
   adminPageSize: 25,
@@ -190,6 +194,7 @@ export const LIMITS = {
   reportDetailsMax: 1000,
   appealMax: 2000,
   notificationBodyMax: 2000,
+  teamMax: 10,
 } as const;
 
 /** Lucide icon keys allowed for categories. Mapped to components in components/events/category-icon.tsx. */

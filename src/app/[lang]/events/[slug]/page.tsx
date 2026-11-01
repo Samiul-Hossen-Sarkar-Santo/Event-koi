@@ -36,6 +36,7 @@ import { SPONSOR_TIER_LABELS, EVENT_MODE_LABELS } from "@/lib/constants";
 import { imageUrl, truncate } from "@/lib/utils";
 import type { CategoryDTO, EventDetailDTO } from "@/lib/types";
 import { getT } from "@/i18n/server";
+import { can } from "@/lib/event-team";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/events/[slug]">): Promise<Metadata> {
   await connection();
@@ -91,7 +92,7 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
   const [{ slug }, sp, viewer] = await Promise.all([params, searchParams, getCurrentUser()]);
   const found = await getEventBySlug(slug, viewer);
   if (!found) notFound();
-  const { event, isOwner, isAdmin } = found;
+  const { event, isOwner, role, isAdmin } = found;
   const now = new Date();
 
   const [categories, questions, saved, similar] = await Promise.all([
@@ -384,7 +385,7 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
                     {t(event.stats.favorites === 1 ? "{count} person saved this" : "{count} people saved this", { count: formatNumber(event.stats.favorites, lang) })}
                   </p>
                 )}
-                {isOwner && (
+                {can(role, "edit") && (
                   <ButtonLink href={`/organizer/events/${event.id}/edit`} variant="dark" className="w-full">
                     <Pencil className="size-4" aria-hidden /> {t("Edit event")}</ButtonLink>
                 )}

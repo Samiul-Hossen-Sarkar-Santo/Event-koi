@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { ExternalLink, Globe, Mail } from "lucide-react";
 import { getT } from "@/i18n/server";
 import { Container } from "@/components/ui/misc";
-import { Avatar } from "@/components/ui/avatar";
 import { ButtonLink } from "@/components/ui/button";
 import { LogoMark } from "@/components/layout/logo";
 import { siteConfig } from "@/config/site";
@@ -15,11 +14,16 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const COPY = {
   en: {
-    title: "Where’s the event?!",
+    title: "Event Koi?!",
     intro: (
       <>
-        <strong>Koi</strong> (কই) is Bangla for <em>where</em>. It is also a fish. Event Koi started with the question every student has typed into a group chat at midnight: where are the
-        good events, and why did I hear about this one after the deadline?
+        <strong>Koi</strong> (কই) is Bangla for <em>where</em>. It is also a fish. So the name is the question every student has typed into a group chat at midnight: where’s the event?!
+      </>
+    ),
+    story: (
+      <>
+        I asked that question a lot myself, and I was extremely frustrated that there was no organized way to keep up with hackathons, contests and olympiads. Because of that, I missed out on loads
+        of opportunities. So I took it upon myself to make sure my juniors never have to go through the same thing.<span className="mt-2 block font-display text-2xl">Santo</span>
       </>
     ),
     logoTitle: "A koi asking a question",
@@ -41,6 +45,7 @@ const COPY = {
     browse: "Browse events",
     post: "Post your event",
     makerTitle: "Meet the maker",
+    makerPhotoAlt: "Santo in a suit, crouching playfully with a graduation cap balanced on his head",
     makerRole: "Creator and developer, Event Koi",
     makerBio: (
       <>
@@ -55,11 +60,16 @@ const COPY = {
     creditsIntro: "The photographs and footage on this site are openly licensed and come from Wikimedia Commons. They show real student contests in Bangladesh, and a lot of koi.",
   },
   bn: {
-    title: "ইভেন্টটা কই?!",
+    title: "ইভেন্ট কই?!",
     intro: (
       <>
-        <strong>কই</strong> মানে <em>কোথায়</em>। আবার কই একটা মাছও। Event Koi-এর শুরু সেই প্রশ্ন থেকে, যেটা প্রায় সবাই কোনো না কোনো রাতে গ্রুপ চ্যাটে লিখেছে: ভালো ইভেন্টগুলো কই হয়, আর এটার খবর
-        ডেডলাইন শেষ হওয়ার পরেই কেন পেলাম?
+        <strong>কই</strong> মানে <em>কোথায়</em>। আবার কই একটা মাছও। তাই নামটাই হলো সেই প্রশ্ন, যেটা প্রায় সবাই কোনো না কোনো মাঝরাতে গ্রুপ চ্যাটে লিখেছে: ইভেন্টটা কই?!
+      </>
+    ),
+    story: (
+      <>
+        প্রশ্নটা আমি নিজেও বহুবার করেছি, আর ভীষণ বিরক্ত লাগত যে হ্যাকাথন, কনটেস্ট, অলিম্পিয়াডের খবর রাখার কোনো গোছানো ব্যবস্থাই নেই। এই কারণে কত যে সুযোগ হাতছাড়া হয়েছে! তাই ঠিক করলাম, আমার জুনিয়রদের যেন
+        একই ঝামেলায় পড়তে না হয়, সেই দায়িত্বটা আমিই নেব।<span className="mt-2 block font-display text-2xl">সান্তো</span>
       </>
     ),
     logoTitle: "প্রশ্ন করা একটা কই মাছ",
@@ -80,6 +90,7 @@ const COPY = {
     browse: "ইভেন্ট দেখো",
     post: "তোমার ইভেন্ট পোস্ট করো",
     makerTitle: "যে বানিয়েছে",
+    makerPhotoAlt: "স্যুট পরে মাথায় গ্র্যাজুয়েশন ক্যাপ নিয়ে মজার ভঙ্গিতে বসে আছে সান্তো",
     makerRole: "নির্মাতা ও ডেভেলপার, Event Koi",
     makerBio: (
       <>
@@ -112,6 +123,7 @@ export default async function AboutPage() {
           <div className="enter lg:col-span-8">
             <h1 className="font-display text-[3.5rem] sm:text-[6.5rem]">{c.title}</h1>
             <p className="mt-6 max-w-2xl text-xl leading-snug">{c.intro}</p>
+            <p className="mt-4 max-w-2xl text-lg leading-snug">{c.story}</p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -185,9 +197,8 @@ export default async function AboutPage() {
 
       <Container className="pb-20 sm:pb-28">
         <section id="maker" className="scroll-mt-24 overflow-hidden rounded-card bg-gold text-gold-ink">
-          <div className="grid gap-8 p-8 sm:p-12 md:grid-cols-[auto_1fr] md:items-start">
-            <Avatar name={maker.name} size={112} className="text-4xl" />
-            <div>
+          <div className="grid gap-10 p-8 sm:p-12 md:grid-cols-[1fr_minmax(0,22rem)] md:items-center">
+            <div className="md:order-1">
               <h2 className="font-display text-[3rem] sm:text-[4rem]">{c.makerTitle}</h2>
               <p className="mt-2 text-xl font-bold">{maker.name}</p>
               <p className="text-sm font-semibold">{c.makerRole}</p>
@@ -212,6 +223,15 @@ export default async function AboutPage() {
                 ))}
               </div>
             </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/santo.webp"
+              width={900}
+              height={1200}
+              alt={c.makerPhotoAlt}
+              loading="lazy"
+              className="aspect-[3/4] w-full max-w-sm justify-self-center rounded-card object-cover md:order-2 md:rotate-2"
+            />
           </div>
         </section>
 

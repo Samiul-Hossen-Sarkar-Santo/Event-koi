@@ -5,11 +5,12 @@ import { msg } from "@/i18n/translate";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { BarChart3, CalendarPlus, Eye, Heart, MousePointerClick, Pencil } from "lucide-react";
+import { BarChart3, CalendarPlus, Eye, Heart, MousePointerClick, Pencil, Users } from "lucide-react";
 import { Alert, Badge, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/misc";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { requireOrganizer } from "@/server/auth/session";
 import { listOrganizerEvents } from "@/server/services/events";
+import { can, EVENT_ROLE_LABELS } from "@/lib/event-team";
 import { formatEventWhen } from "@/lib/datetime";
 import type { OrganizerEventDTO } from "@/lib/types";
 
@@ -73,13 +74,18 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/orga
                             {e.status}
                           </Badge>
                         )}
+                        {e.myRole !== "owner" && (
+                          <Badge tone="violet" className="ml-2">
+                            {t(EVENT_ROLE_LABELS[e.myRole])}
+                          </Badge>
+                        )}
                         {e.removalRequest && (
                           <Badge tone="red" className="ml-2">
                             {e.removalRequest.kind === "delete" ? "Deletion requested" : "Unpublishing requested"}
                           </Badge>
                         )}
                         <p className="text-sm text-slate-600">{formatEventWhen(e.startAt, e.endAt, lang)}</p>
-                        <p className="mt-1 flex flex-wrap gap-4 text-xs text-slate-500">
+                        <p className="mt-1 flex flex-wrap gap-4 text-sm text-muted">
                           <span className="inline-flex items-center gap-1"><Eye className="size-3.5" aria-hidden /> {t(e.stats.views === 1 ? "{count} view" : "{count} views", { count: formatNumber(e.stats.views, lang) })}</span>
                           <span className="inline-flex items-center gap-1"><MousePointerClick className="size-3.5" aria-hidden /> {t(e.registrationClicks === 1 ? "{count} register click" : "{count} register clicks", { count: formatNumber(e.registrationClicks, lang) })}</span>
                           <span className="inline-flex items-center gap-1"><Heart className="size-3.5" aria-hidden /> {t(e.stats.favorites === 1 ? "{count} save" : "{count} saves", { count: formatNumber(e.stats.favorites, lang) })}</span>
@@ -89,8 +95,14 @@ async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/orga
                         <Link href={`/organizer/events/${e.id}/stats`} className={buttonClass("ghost", "sm")}>
                           <BarChart3 className="size-3.5" aria-hidden /> {t("Stats")}
                         </Link>
-                        <Link href={`/organizer/events/${e.id}/edit`} className={buttonClass("outline", "sm")}>
-                        <Pencil className="size-3.5" aria-hidden /> {t("Edit")}</Link>
+                        <Link href={`/organizer/events/${e.id}/team`} className={buttonClass("ghost", "sm")}>
+                          <Users className="size-3.5" aria-hidden /> {t("Team")}
+                        </Link>
+                        {can(e.myRole, "edit") && (
+                          <Link href={`/organizer/events/${e.id}/edit`} className={buttonClass("outline", "sm")}>
+                            <Pencil className="size-3.5" aria-hidden /> {t("Edit")}
+                          </Link>
+                        )}
                       </div>
                     </li>
                   ))}

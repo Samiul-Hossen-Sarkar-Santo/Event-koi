@@ -15,6 +15,8 @@ import { canUnpublishFreely } from "@/lib/event-rules";
 import { slugify } from "@/lib/utils";
 import type { EventCardDTO, EventDetailDTO, OrganizerEventDTO, Paginated, SessionUser } from "@/lib/types";
 import type { BrowseInput, EventInput } from "../validation";
+import { accessFilter, roleOf } from "./event-team";
+import { can, type EventRole } from "@/lib/event-team";
 
 const DAY = 86400_000;
 
@@ -131,16 +133,20 @@ function isOwner(viewer: SessionUser | null, organizerId: string) {
  * Public event page data. Non-published events are visible only to their organizer
  * and to admins (who need to see them to moderate).
  */
-export async function getEventBySlug(slug: string, viewer: SessionUser | null): Promise<{ event: EventDetailDTO; isOwner: boolean; isAdmin: boolean } | null> {
+export async function getEventBySlug(
+  slug: string,
+  viewer: SessionUser | null,
+): Promise<{ event: EventDetailDTO; isOwner: boolean; role: EventRole | null; isAdmin: boolean } | null> {
   if (!/^[a-z0-9-]{1,90}$/.test(slug)) return null;
   await connectDB();
   const doc = await Event.findOne({ slug }).populate("organizer", ORGANIZER_FIELDS).lean<EventWithOrganizer>();
   if (!doc) return null;
   const event = toEventDetail(doc);
-  const owner = isOwner(viewer, event.organizer.id);
+  // isOwner means "on this event's team" (owner, event admin or moderator); `role` says which.
+  const role = roleOf({ organizer: doc.organizer as never, team: doc.team }, viewer?.id);
   const admin = viewer?.role === "admin";
-  if (event.status !== "published" && !owner && !admin) return null;
-  return { event, isOwner: owner, isAdmin: admin };
+  if (event.status !== "published" && !role && !admin) return null;
+  return { event, isOwner: Boolean(role), role, isAdmin: admin };
 }
 
 /** Lightweight lookup for metadata (no auth: only published events). */
@@ -159,8 +165,9 @@ export async function getEventForEdit(id: string, user: SessionUser): Promise<Ev
   const doc = await Event.findById(id).populate("organizer", ORGANIZER_FIELDS).lean<EventWithOrganizer>();
   if (!doc) throw new AppError("Event not found.", "NOT_FOUND");
   const event = toEventDetail(doc);
-  if (!isOwner(user, event.organizer.id)) throw new AppError("You can only edit your own events.", "FORBIDDEN");
-  return event;
+  const role = roleOf({ organizer: doc.organizer as never, team: doc.team }, user.id);
+  if (!can(role, "edit")) throw new AppError("You can only edit your own events.", "FORBIDDEN");
+  return Object.assign(event, { myRole: role! });
 }
 
 function newSlug(title: string) {
@@ -230,7 +237,7 @@ export async function updateEvent(user: SessionUser, id: string, input: EventInp
   await connectDB();
   const event = await Event.findById(id);
   if (!event) throw new AppError("Event not found.", "NOT_FOUND");
-  if (!isOwner(user, String(event.organizer))) throw new AppError("You can only edit your own events.", "FORBIDDEN");
+  if (!can(roleOf(event, user.id), "edit")) throw new AppError("You can only edit your own events.", "FORBIDDEN");
   assertCanPost(user);
   // Taking a live event down after the first 24 hours needs an admin (see requestEventRemoval).
   if (event.status === "published" && input.publish !== "publish" && !canUnpublishFreely(event.publishedAt)) {
@@ -357,21 +364,26 @@ export async function purgeEvent(eventId: Types.ObjectId, coverPublicId?: string
   if (coverPublicId) await deleteImage(coverPublicId);
 }
 
+/** Events the user owns or helps run (any team role), with their role on each. */
 export async function listOrganizerEvents(organizerId: string): Promise<OrganizerEventDTO[]> {
   await connectDB();
-  const docs = await Event.find({ organizer: new Types.ObjectId(organizerId) })
+  const docs = await Event.find(accessFilter(organizerId, "stats"))
     .sort({ startAt: -1 })
     .select("-description -rules -prizes -schedule -faqs -sponsors -speakers")
     .populate("organizer", ORGANIZER_FIELDS)
     .lean<EventWithOrganizer[]>();
-  return docs.map((d) => ({ ...toEventCard(d), registrationClicks: d.stats?.registrationClicks ?? 0 }));
+  return docs.map((d) => ({
+    ...toEventCard(d),
+    registrationClicks: d.stats?.registrationClicks ?? 0,
+    myRole: roleOf({ organizer: d.organizer as never, team: d.team }, organizerId) ?? "moderator",
+  }));
 }
 
 /** Private counters for the organizer's own event page. */
 export async function getOwnerStats(eventId: string, ownerId: string) {
   if (!Types.ObjectId.isValid(eventId)) return null;
   await connectDB();
-  const e = await Event.findOne({ _id: eventId, organizer: new Types.ObjectId(ownerId) }).select("stats").lean();
+  const e = await Event.findOne({ _id: eventId, ...accessFilter(ownerId, "stats") }).select("stats").lean();
   return e ? { views: e.stats?.views ?? 0, registrationClicks: e.stats?.registrationClicks ?? 0, favorites: e.stats?.favorites ?? 0 } : null;
 }
 
@@ -421,7 +433,7 @@ export async function recordVisit(eventId: string, kind: "view" | "register", vi
 export async function getEventAnalytics(eventId: string, ownerId: string, days = 30, now: Date = new Date()) {
   if (!Types.ObjectId.isValid(eventId)) return null;
   await connectDB();
-  const e = await Event.findOne({ _id: eventId, organizer: new Types.ObjectId(ownerId) }).select("title slug stats status publishedAt").lean();
+  const e = await Event.findOne({ _id: eventId, ...accessFilter(ownerId, "stats") }).select("title slug stats status publishedAt").lean();
   if (!e) return null;
   const keys = Array.from({ length: days }, (_, i) => dhakaDay(new Date(now.getTime() - (days - 1 - i) * 86400_000)));
   const rows = await EventDailyStat.find({ event: e._id, day: { $gte: keys[0] } }).lean();
@@ -466,8 +478,8 @@ export async function organizerStats(organizerId: string) {
       },
     ]),
     Event.countDocuments({ organizer: oid, status: "published", ...notFinished(now) }),
-    Question.countDocuments({ organizer: oid, status: "pending" }),
-    SponsorInquiry.countDocuments({ organizer: oid, status: "new" }),
+    Event.find(accessFilter(organizerId, "questions")).select("_id").lean().then((ev) => Question.countDocuments({ event: { $in: ev.map((x) => x._id) }, status: "pending" })),
+    Event.find(accessFilter(organizerId, "inquiries")).select("_id").lean().then((ev) => SponsorInquiry.countDocuments({ event: { $in: ev.map((x) => x._id) }, status: "new" })),
     Event.aggregate<{ _id: { y: number; m: number }; events: number; views: number; clicks: number }>([
       { $match: { organizer: oid, startAt: { $gte: windowStart, $lt: windowEnd } } },
       {

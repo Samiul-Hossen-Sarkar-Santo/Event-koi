@@ -440,3 +440,10 @@ p {
 .hdr-link[aria-current="page"] {
   background: color-mix(in oklab, currentColor 10%, transparent);
 }
+
+/* First-visit dialog: rises in */
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-dialog[open] {
+    animation: ek-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}

@@ -8,6 +8,8 @@ import { AppError } from "../errors";
 import { sendMail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { notify } from "./audit";
+import { eventIdsFor, recipientsFor, roleOf } from "./event-team";
+import { can } from "@/lib/event-team";
 import { ORGANIZER_FIELDS, toEventCard, type EventWithOrganizer } from "./mappers";
 import { INQUIRY_STATUS_LABELS, type InquiryStatus, type ReportReason } from "@/lib/constants";
 import type { EventCardDTO, InquiryDTO, OrganizerQuestionDTO, PublicQuestionDTO, SessionUser } from "@/lib/types";
@@ -62,14 +64,15 @@ export async function askQuestion(user: SessionUser, eventId: string, question: 
   if (!user.emailVerified) throw new AppError("Please confirm your email address before asking questions.", "FORBIDDEN");
   if (!user.restrictions.canAsk) throw new AppError("Your account is currently restricted from asking questions.", "FORBIDDEN");
   await connectDB();
-  const event = await Event.findOne({ _id: eventId, status: "published" }).select("organizer title").lean();
+  const event = await Event.findOne({ _id: eventId, status: "published" }).select("organizer team title").lean();
   if (!event) throw new AppError("Event not found.", "NOT_FOUND");
-  if (String(event.organizer) === user.id) throw new AppError("You cannot ask questions on your own event.");
+  if (roleOf(event, user.id)) throw new AppError("You cannot ask questions on your own event.");
   await Question.create({ event: event._id, organizer: event.organizer, asker: oid(user.id), askerName: user.name, question });
-  await notify(event.organizer, { kind: "question", title: `New question on ${event.title}`, body: question.slice(0, 300), link: "/organizer/questions" });
-  const organizer = await User.findById(event.organizer).select("email emailPrefs locale").lean();
-  if (organizer && organizer.emailPrefs?.activity !== false) {
-    await sendMail(emails.newQuestion(organizer.email, event.title, question, organizer.locale));
+  // The owner and everyone on the team who answers questions hears about it.
+  const people = await User.find({ _id: { $in: await recipientsFor(event, "questions") } }).select("email emailPrefs locale").lean();
+  for (const person of people) {
+    await notify(person._id, { kind: "question", title: `New question on ${event.title}`, body: question.slice(0, 300), link: "/organizer/questions" });
+    if (person.emailPrefs?.activity !== false) await sendMail(emails.newQuestion(person.email, event.title, question, person.locale));
   }
 }
 
@@ -104,7 +107,8 @@ export async function listMyQuestions(userId: string) {
 
 export async function listOrganizerQuestions(user: SessionUser, status: "pending" | "answered" | "archived"): Promise<OrganizerQuestionDTO[]> {
   await connectDB();
-  const qs = await Question.find({ organizer: oid(user.id), status }).sort({ createdAt: -1 }).limit(200).populate("event", "title slug").lean();
+  const events = await eventIdsFor(user.id, "questions");
+  const qs = await Question.find({ event: { $in: events }, status }).sort({ createdAt: -1 }).limit(200).populate("event", "title slug").lean();
   return qs.map((q) => {
     const ev = q.event as unknown as { _id: Types.ObjectId; title: string; slug: string } | null;
     return {
@@ -125,7 +129,11 @@ async function ownQuestion(user: SessionUser, questionId: string) {
   assertId(questionId, "Question");
   await connectDB();
   const q = await Question.findById(questionId);
-  if (!q || (String(q.organizer) !== user.id && user.role !== "admin")) throw new AppError("Question not found.", "NOT_FOUND");
+  if (!q) throw new AppError("Question not found.", "NOT_FOUND");
+  if (user.role !== "admin") {
+    const event = await Event.findById(q.event).select("organizer team").lean();
+    if (!event || !can(roleOf(event, user.id), "questions")) throw new AppError("Question not found.", "NOT_FOUND");
+  }
   return q;
 }
 
@@ -178,17 +186,20 @@ export async function createInquiry(
 ) {
   assertId(eventId, "Event");
   await connectDB();
-  const event = await Event.findOne({ _id: eventId, status: "published" }).select("organizer title").lean();
+  const event = await Event.findOne({ _id: eventId, status: "published" }).select("organizer team title").lean();
   if (!event) throw new AppError("Event not found.", "NOT_FOUND");
   await SponsorInquiry.create({ event: event._id, organizer: event.organizer, ...data });
-  await notify(event.organizer, { kind: "inquiry", title: `Sponsorship inquiry for ${event.title}`, body: `${data.company} wants to talk about sponsoring.`, link: "/organizer/inquiries" });
-  const organizer = await User.findById(event.organizer).select("email emailPrefs locale").lean();
-  if (organizer && organizer.emailPrefs?.activity !== false) await sendMail(emails.newInquiry(organizer.email, event.title, data.company, organizer.locale));
+  const people = await User.find({ _id: { $in: await recipientsFor(event, "inquiries") } }).select("email emailPrefs locale").lean();
+  for (const person of people) {
+    await notify(person._id, { kind: "inquiry", title: `Sponsorship inquiry for ${event.title}`, body: `${data.company} wants to talk about sponsoring.`, link: "/organizer/inquiries" });
+    if (person.emailPrefs?.activity !== false) await sendMail(emails.newInquiry(person.email, event.title, data.company, person.locale));
+  }
 }
 
 export async function listOrganizerInquiries(user: SessionUser, archived: boolean): Promise<InquiryDTO[]> {
   await connectDB();
-  const filter = archived ? { organizer: oid(user.id), status: "archived" as const } : { organizer: oid(user.id), status: { $ne: "archived" as const } };
+  const events = await eventIdsFor(user.id, "inquiries");
+  const filter = archived ? { event: { $in: events }, status: "archived" as const } : { event: { $in: events }, status: { $ne: "archived" as const } };
   const docs = await SponsorInquiry.find(filter).sort({ createdAt: -1 }).limit(200).populate("event", "title slug").lean();
   return docs.map((d) => {
     const ev = d.event as unknown as { _id: Types.ObjectId; title: string; slug: string } | null;
@@ -210,7 +221,11 @@ export async function updateInquiryStatus(user: SessionUser, inquiryId: string, 
   assertId(inquiryId, "Inquiry");
   await connectDB();
   const inq = await SponsorInquiry.findById(inquiryId);
-  if (!inq || (String(inq.organizer) !== user.id && user.role !== "admin")) throw new AppError("Inquiry not found.", "NOT_FOUND");
+  if (!inq) throw new AppError("Inquiry not found.", "NOT_FOUND");
+  if (user.role !== "admin") {
+    const event = await Event.findById(inq.event).select("organizer team").lean();
+    if (!event || !can(roleOf(event, user.id), "inquiries")) throw new AppError("Inquiry not found.", "NOT_FOUND");
+  }
   const changed = inq.status !== status;
   inq.status = status;
   await inq.save();

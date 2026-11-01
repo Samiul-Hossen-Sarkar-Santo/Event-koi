@@ -10,7 +10,8 @@ import { deleteImage, uploadImage } from "../storage";
 import { sendMail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { purgeEvent } from "./events";
-import { audit } from "./audit";
+import { audit, notify } from "./audit";
+import { removeFromAllTeams } from "./event-team";
 import { toNotification, toProfile } from "./mappers";
 import { LIMITS } from "@/lib/constants";
 import type { NotificationDTO, ProfileDTO } from "@/lib/types";
@@ -173,8 +174,22 @@ export async function purgeAccount(userId: string, meta: { ip?: string; by?: str
   const user = await User.findById(userId);
   if (!user) throw new AppError("Account not found.", "NOT_FOUND");
   const id = user._id;
-  const events = await Event.find({ organizer: id }).select("_id coverImage").lean();
-  for (const e of events) await purgeEvent(e._id, e.coverImage?.publicId);
+  const events = await Event.find({ organizer: id }).select("_id title coverImage team").lean();
+  for (const e of events) {
+    // An event with a team lives on: the first event admin (or else the first moderator) becomes its owner.
+    const heir = [...(e.team ?? [])].sort((a, b) => (a.role === b.role ? 0 : a.role === "admin" ? -1 : 1))[0];
+    if (heir) {
+      await Event.updateOne({ _id: e._id }, { $set: { organizer: heir.user }, $pull: { team: { user: heir.user } } });
+      await Promise.all([
+        Question.updateMany({ event: e._id }, { $set: { organizer: heir.user } }),
+        SponsorInquiry.updateMany({ event: e._id }, { $set: { organizer: heir.user } }),
+      ]);
+      await notify(heir.user, { kind: "account", title: `You are now the owner of ${e.title}`, body: "The previous owner deleted their account, so the event was handed over to you.", link: "/organizer/events" });
+    } else {
+      await purgeEvent(e._id, e.coverImage?.publicId);
+    }
+  }
+  await removeFromAllTeams(String(id));
 
   const favs = await Favorite.find({ user: id }).select("event").lean();
   if (favs.length) {

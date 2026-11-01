@@ -6,6 +6,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { LanguageSwitcher } from "./language-switcher";
 import { AuthSync } from "./auth-sync";
 import { HeaderTone } from "./header-tone";
+import { HeaderSearch } from "./header-search";
 import { Container, Avatar, Skeleton } from "@/components/ui/misc";
 import { ButtonLink } from "@/components/ui/button";
 import { Dropdown } from "@/components/ui/dropdown";
@@ -30,17 +31,18 @@ export async function SiteHeader() {
     <header id="site-header" data-tone="canvas" className="site-header sticky top-0 z-40">
       <HeaderTone />
       <Container className="flex h-[4.25rem] items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-7">
+        <div className="flex min-w-0 flex-1 items-center gap-7">
           <Logo label={t("Event Koi home")} />
-          <nav aria-label={t("Main")} className="hidden items-center gap-1 lg:flex">
+          <nav aria-label={t("Main")} className="hidden items-center gap-1 xl:flex">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="hdr-link rounded-full px-3.5 py-2 text-base font-semibold">
+              <Link key={n.href} href={n.href} className="hdr-link whitespace-nowrap rounded-full px-3.5 py-2 text-base font-semibold">
                 {t(n.label)}
               </Link>
             ))}
           </nav>
+          <HeaderSearch />
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <div className="hidden items-center sm:flex">
             <LanguageSwitcher />
             <ThemeToggle />
@@ -49,7 +51,7 @@ export async function SiteHeader() {
             <UserNav />
           </Suspense>
           <Dropdown
-            className="lg:hidden"
+            className="xl:hidden"
             summaryLabel={t("Open menu")}
             summaryClassName="press hdr-link flex size-10 items-center justify-center rounded-full"
             panelClassName="w-60"

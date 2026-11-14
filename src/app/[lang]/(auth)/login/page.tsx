@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getT } from "@/i18n/server";
 import Link from "next/link";
+import { safeRedirectPath } from "@/lib/utils";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/auth-forms";
@@ -34,7 +35,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/[lang]/log
 
 async function Content({ searchParams }: { searchParams: PageProps<"/[lang]/login">["searchParams"] }) {
   const [sp, user] = await Promise.all([searchParams, getCurrentUser()]);
-  const next = typeof sp.next === "string" && sp.next.startsWith("/") && !sp.next.startsWith("//") ? sp.next : undefined;
+  const next = safeRedirectPath(sp.next) ?? undefined;
   if (user) redirect(next ?? "/dashboard");
   return (
     <div className="space-y-4">

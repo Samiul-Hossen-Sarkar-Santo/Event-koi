@@ -61,6 +61,14 @@ npm run create-admin -- --email you@yourdomain.com --name "Your Name" --username
 
 The admin password is printed once. Sign in at `/login` and change it right away in Settings.
 
+Then run the preflight with the same production values. It checks every setting for placeholders, connects to the database, logs in to the email server, pings Cloudinary and, with `--live`, checks the deployed site and its security headers. It changes nothing.
+
+```bash
+npm run preflight -- --send-test you@gmail.com --live
+```
+
+Fix every `FAIL` line before you announce the site. The same setting checks are printed in your host's logs each time the server starts (lines beginning `[config]`).
+
 ## 6. Custom domain (optional, about USD 10 per year)
 
 1. Buy a domain (for example from Cloudflare Registrar, Namecheap or a local `.com.bd` registrar). Students can check the GitHub Student Developer Pack for free domain and hosting offers.

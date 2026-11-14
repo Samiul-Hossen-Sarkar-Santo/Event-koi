@@ -1,6 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import { AppError, fieldErrorsFromZod } from "@/server/errors";
+import { safeRedirectPath } from "@/lib/utils";
 
 /** Plain string fields from a FormData (files are ignored). */
 export function formFields(formData: FormData): Record<string, string> {
@@ -30,9 +31,7 @@ export function formFile(formData: FormData, key: string): File | null {
 
 /** Only allow same-site relative redirects (prevents open redirects). */
 export function safeNext(value: unknown, fallback = "/dashboard"): string {
-  if (typeof value !== "string") return fallback;
-  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return fallback;
-  return value.slice(0, 300);
+  return safeRedirectPath(value) ?? fallback;
 }
 
 export function isObjectId(value: unknown): value is string {

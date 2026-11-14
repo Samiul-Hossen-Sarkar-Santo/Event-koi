@@ -11,7 +11,7 @@ export function escapeHtml(s: string): string {
 
 type Block = { kind: "p"; text: string } | { kind: "quote"; text: string } | { kind: "button"; label: string; url: string } | { kind: "small"; text: string };
 
-function render(to: string, subject: string, heading: string, blocks: Block[], opts: { transactional?: boolean; lang?: Lang } = {}): MailMessage {
+function render(to: string, subject: string, heading: string, blocks: Block[], opts: { transactional?: boolean; lang?: Lang; essential?: boolean } = {}): MailMessage {
   const lang = opts.lang ?? "en";
   const tr = (text: string, vars?: Vars) => translate(lang, text, vars);
   const { appUrl, operatorName, operatorLocation } = publicSettings();
@@ -48,7 +48,7 @@ function render(to: string, subject: string, heading: string, blocks: Block[], o
     `${operatorName}, ${operatorLocation}`,
     `${appUrl}/privacy`,
   ].join("\n");
-  return { to, subject, html, text };
+  return { to, subject, html, text, essential: opts.essential ?? opts.transactional !== false };
 }
 
 const url = (p: string) => `${publicSettings().appUrl}${p}`;
@@ -82,7 +82,7 @@ export const emails = {
       { kind: "p", text: T(lang, "Someone asked about \u201c{title}\u201d:", { title: eventTitle }) },
       { kind: "quote", text: question },
       { kind: "button", label: T(lang, "Answer it"), url: url("/organizer/questions") },
-    ], { lang }),
+    ], { lang, essential: false }),
 
   questionAnswered: (to: string, eventTitle: string, eventSlug: string, question: string, answer: string, lang: L = "en") =>
     render(to, T(lang, "Your question about {title} was answered", { title: eventTitle }), T(lang, "The organizer replied"), [
@@ -91,20 +91,20 @@ export const emails = {
       { kind: "p", text: T(lang, "Their answer:") },
       { kind: "quote", text: answer },
       { kind: "button", label: T(lang, "View event"), url: url(`/events/${eventSlug}`) },
-    ], { lang }),
+    ], { lang, essential: false }),
 
   newInquiry: (to: string, eventTitle: string, company: string, lang: L = "en") =>
     render(to, T(lang, "Sponsorship inquiry for {title}", { title: eventTitle }), T(lang, "New sponsorship inquiry"), [
       { kind: "p", text: T(lang, "{company} is interested in sponsoring \u201c{title}\u201d.", { company, title: eventTitle }) },
       { kind: "button", label: T(lang, "View inquiry"), url: url("/organizer/inquiries") },
-    ], { lang }),
+    ], { lang, essential: false }),
 
   inquiryStatus: (to: string, contactName: string, eventTitle: string, status: string, organizerEmail: string | null, lang: L = "en") =>
     render(to, T(lang, "Update on your sponsorship inquiry for {title}", { title: eventTitle }), T(lang, "Hi {name},", { name: contactName }), [
       { kind: "p", text: T(lang, "The organizers of \u201c{title}\u201d updated your sponsorship inquiry to: {status}.", { title: eventTitle, status: T(lang, status) }) },
       ...(organizerEmail ? [{ kind: "p" as const, text: T(lang, "You can reach them at {email}.", { email: organizerEmail }) }] : []),
       { kind: "small", text: T(lang, "Event Koi passes your inquiry to the event organizer. Sponsorship agreements are between you and the organizer.") },
-    ], { lang }),
+    ], { lang, essential: false }),
 
   warning: (to: string, name: string, reason: string, lang: L = "en") =>
     render(to, T(lang, "A warning was added to your Event Koi account"), T(lang, "Hi {name},", { name }), [

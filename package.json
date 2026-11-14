@@ -13,7 +13,8 @@
     "i18n:check": "node scripts/i18n-keys.cjs",
     "seed": "tsx --conditions=react-server scripts/seed.ts",
     "seed:demo": "tsx --conditions=react-server scripts/seed-demo.ts",
-    "create-admin": "tsx --conditions=react-server scripts/create-admin.ts"
+    "create-admin": "tsx --conditions=react-server scripts/create-admin.ts",
+    "preflight": "tsx --conditions=react-server scripts/preflight.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

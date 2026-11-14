@@ -14,6 +14,7 @@ import { AppError, toActionError, type ActionResult } from "@/server/errors";
 import { formFile, isObjectId, parseForm } from "./helpers";
 import { fetchCoverImage, importFromText, importFromUrl } from "@/server/services/event-import";
 import { isFacebookUrl, type ImportedEvent } from "@/lib/event-import";
+import { env } from "@/server/env";
 
 async function organizer() {
   const user = await getCurrentUser();
@@ -110,6 +111,12 @@ export async function importEventAction(_prev: ImportResult, formData: FormData)
     const text = String(formData.get("text") ?? "").trim();
     if (!url && !text) throw new AppError("Paste a link or the event text first.");
     if (url.length > 2000 || text.length > 20000) throw new AppError("That is too long to import.");
+    // Facebook links go through a paid scraping service: cap them per person and per day overall.
+    if (url && isFacebookUrl(url) && env().BRIGHTDATA_API_TOKEN) {
+      const busy = "The Facebook importer has reached its limit for today. Paste the event text instead.";
+      await enforceRateLimit(`event:import:fb:${user.id}`, ...RATE_LIMITS.facebookImportPerUser, busy);
+      await enforceRateLimit("event:import:fb:all", env().BRIGHTDATA_DAILY_LIMIT, 24 * 60 * 60, busy);
+    }
     const event = url ? await importFromUrl(url) : importFromText(text);
     const cover = await fetchCoverImage(event.imageUrl);
     return { ok: true, data: { event, cover, via: url ? (isFacebookUrl(url) ? "facebook" : "link") : "text" } };

@@ -3,22 +3,16 @@ import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { publicSettings } from "../env";
 import { classifySource } from "@/lib/traffic";
+import { resolveClientIp } from "./net";
 import type { TrafficSource } from "@/lib/constants";
 
 /**
- * Best-effort client IP. On Vercel/Render the first X-Forwarded-For entry is set
- * by the platform. Behind Cloudflare, set TRUSTED_IP_HEADER=cf-connecting-ip.
+ * The visitor's network address for rate limiting and the audit log, taken only from
+ * headers the hosting platform writes (see resolveClientIp). IPv6 is cut to its /64.
  */
 export async function getClientIp(): Promise<string> {
   const h = await headers();
-  const custom = process.env.TRUSTED_IP_HEADER;
-  if (custom) {
-    const v = h.get(custom);
-    if (v) return v.split(",")[0].trim().slice(0, 64);
-  }
-  const xff = h.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0].trim().slice(0, 64);
-  return h.get("x-real-ip")?.slice(0, 64) || "unknown";
+  return resolveClientIp((name) => h.get(name));
 }
 
 export async function getUserAgent(): Promise<string> {

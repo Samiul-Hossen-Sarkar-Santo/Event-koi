@@ -4,6 +4,9 @@ Tick these off before you announce Event Koi publicly.
 
 ## Configuration
 
+- [ ] `npm run preflight -- --send-test you@gmail.com --live` prints "Nothing blocking launch" (see `docs/DEPLOYMENT.md`, step 5).
+- [ ] `.env.local` on your computer points back at the local database after you finish (so you never seed or test against production by accident).
+
 - [ ] `APP_URL` is the final `https://` address (emails, share links and the sitemap use it).
 - [ ] `OPERATOR_NAME`, `OPERATOR_LOCATION` and `CONTACT_EMAIL` are real. They appear in the Terms, Privacy Policy, contact page and every email. Use an address you actually read.
 - [ ] `CLOUDINARY_URL` is set (uploads are refused in production without it).

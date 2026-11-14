@@ -16,6 +16,7 @@ import { slugify } from "@/lib/utils";
 import type { EventCardDTO, EventDetailDTO, OrganizerEventDTO, Paginated, SessionUser } from "@/lib/types";
 import type { BrowseInput, EventInput } from "../validation";
 import { accessFilter, roleOf } from "./event-team";
+import { hitRateLimit, RATE_LIMITS } from "../security/rate-limit";
 import { can, type EventRole } from "@/lib/event-team";
 
 const DAY = 86400_000;
@@ -403,9 +404,22 @@ export async function listPublicEventsByOrganizer(organizerId: string) {
  * Returns true if this was a new person. Duplicate visits are ignored by a unique index.
  * New views also feed the trending score, the traffic-source totals and the daily chart.
  */
-export async function recordVisit(eventId: string, kind: "view" | "register", visitor: string | null, source: TrafficSource = "direct", now: Date = new Date()): Promise<boolean> {
+export async function recordVisit(
+  eventId: string,
+  kind: "view" | "register",
+  visitor: string | null,
+  source: TrafficSource = "direct",
+  now: Date = new Date(),
+  ip?: string,
+): Promise<boolean> {
   if (!visitor || !Types.ObjectId.isValid(eventId)) return false;
   await connectDB();
+  // Anonymous visitors are told apart by address and browser, and the browser part is easy to
+  // fake. Capping new anonymous visitors per address stops one person inflating the numbers.
+  if (ip && visitor.startsWith("a:")) {
+    const [limit, windowSeconds] = kind === "view" ? RATE_LIMITS.anonViewsPerIpEvent : RATE_LIMITS.anonClicksPerIpEvent;
+    if (!(await hitRateLimit(`visit:${kind}:${eventId}:${ip}`, limit, windowSeconds)).ok) return false;
+  }
   const event = new Types.ObjectId(eventId);
   try {
     await EventVisit.create({ event, kind, visitor });

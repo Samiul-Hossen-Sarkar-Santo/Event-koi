@@ -30,6 +30,10 @@ const schema = z.object({
   CF_ANALYTICS_TOKEN: z.string().optional(),
   /** Optional. Lets organizers import public Facebook events (Bright Data "Facebook events" scraper). */
   BRIGHTDATA_API_TOKEN: z.string().optional(),
+  /** Ceiling on paid Facebook imports per day, across all organizers. */
+  BRIGHTDATA_DAILY_LIMIT: z.coerce.number().int().min(0).default(40),
+  /** Your email provider's daily sending allowance (Brevo's free plan: 300). */
+  EMAIL_DAILY_LIMIT: z.coerce.number().int().min(0).default(300),
 });
 
 export type Env = z.infer<typeof schema>;

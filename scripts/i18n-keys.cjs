@@ -6,7 +6,7 @@ const ts = require('typescript');
 const fs = require('fs');
 const path = require('path');
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.(tsx?|cts)$/.test(e.name) && !/\.test\./.test(e.name) ? [path.join(d, e.name)] : []));
-const files = walk('.').filter((f) => !f.startsWith('i18n/bn'));
+const files = walk('.').filter((f) => !f.startsWith('i18n/bn') && !/server[\\/]launch-check\.ts$/.test(f));
 const AUTO_CHILD = new Set(['Alert', 'EmptyState', 'ButtonLink', 'Badge', 'SubmitButton', 'Tx', 'CardHeader', 'PageHeader']);
 const AUTO_PROPS = new Set(['label', 'hint', 'placeholder', 'pendingText', 'title', 'description', 'eyebrow', 'summaryLabel', 'addLabel', 'linkLabel', 'intro']);
 const keys = new Map(); // key -> file

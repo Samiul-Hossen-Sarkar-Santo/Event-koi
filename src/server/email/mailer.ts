@@ -1,5 +1,6 @@
 import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
+import { hitRateLimit } from "../security/rate-limit";
 
 let transporter: Transporter | null | undefined;
 
@@ -19,7 +20,42 @@ function getTransporter(): Transporter | null {
   return transporter;
 }
 
-export type MailMessage = { to: string; subject: string; html: string; text: string; replyTo?: string };
+export type MailMessage = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  replyTo?: string;
+  /**
+   * Account emails (confirm address, reset password, moderation notices) are essential.
+   * Activity emails (new question, inquiry, announcement) are not: once most of the day's
+   * sending allowance is used they are skipped, so a burst of activity, or someone
+   * abusing a form, cannot stop people from resetting their password. The same
+   * information is always in the in-app notifications.
+   */
+  essential?: boolean;
+};
+
+/** Share of EMAIL_DAILY_LIMIT that activity emails may use; the rest is kept for account emails. */
+const ACTIVITY_SHARE = 0.75;
+
+async function activityAllowanceLeft(): Promise<boolean> {
+  const limit = Number(process.env.EMAIL_DAILY_LIMIT ?? 300);
+  if (!Number.isFinite(limit) || limit <= 0) return true; // 0 switches the guard off
+  try {
+    return (await hitRateLimit("email:day", Math.floor(limit * ACTIVITY_SHARE), 24 * 60 * 60)).ok;
+  } catch {
+    return true;
+  }
+}
+
+async function countEssential() {
+  try {
+    await hitRateLimit("email:day", Number.MAX_SAFE_INTEGER, 24 * 60 * 60);
+  } catch {
+    /* counting is best-effort */
+  }
+}
 
 /**
  * Send an email. Never throws: email failures are logged so they cannot break
@@ -31,6 +67,14 @@ export async function sendMail(msg: MailMessage): Promise<boolean> {
   if (!t) {
     console.info(`[email:dev] To: ${msg.to}\nSubject: ${msg.subject}\n\n${msg.text}\n`);
     return false;
+  }
+  if (msg.essential === false) {
+    if (!(await activityAllowanceLeft())) {
+      console.warn("[email] skipped (daily allowance for activity emails used up)", { subject: msg.subject });
+      return false;
+    }
+  } else {
+    await countEssential();
   }
   try {
     await t.sendMail({

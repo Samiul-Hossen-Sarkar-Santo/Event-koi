@@ -19,6 +19,8 @@ services:
         sync: false
       - key: OPERATOR_NAME
         sync: false
+      - key: OPERATOR_LOCATION
+        value: Dhaka, Bangladesh
       - key: CLOUDINARY_URL
         sync: false
       - key: SMTP_HOST

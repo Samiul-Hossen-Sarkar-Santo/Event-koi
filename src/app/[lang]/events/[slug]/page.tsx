@@ -29,7 +29,7 @@ import { getCurrentUser } from "@/server/auth/session";
 import { getEventBySlug, getOwnerStats, getPublishedEventMeta, listUpcoming, recordVisit } from "@/server/services/events";
 import { getCategoryMap } from "@/server/services/categories";
 import { isFavorite, listPublicQuestions } from "@/server/services/engagement";
-import { getTrafficSource, getVisitorKey } from "@/server/security/request";
+import { getClientIp, getTrafficSource, getVisitorKey } from "@/server/security/request";
 import { publicSettings } from "@/server/env";
 import { formatCompact, formatDateTime, formatEventWhen, formatNumber, relativeTime } from "@/lib/datetime";
 import { SPONSOR_TIER_LABELS, EVENT_MODE_LABELS } from "@/lib/constants";
@@ -107,8 +107,8 @@ async function EventContent({ params, searchParams }: { params: Promise<{ slug: 
   const returnTo = `/events/${event.slug}`;
 
   if (event.status === "published" && !isOwner) {
-    const [visitor, source] = await Promise.all([getVisitorKey(viewer?.id), getTrafficSource(sp.utm_source)]);
-    after(() => recordVisit(event.id, "view", visitor, source).catch(() => false));
+    const [visitor, source, ip] = await Promise.all([getVisitorKey(viewer?.id), getTrafficSource(sp.utm_source), getClientIp()]);
+    after(() => recordVisit(event.id, "view", visitor, source, new Date(), ip).catch(() => false));
   }
   const ownerStats = isOwner ? await getOwnerStats(event.id, viewer!.id) : null;
 

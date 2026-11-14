@@ -5,7 +5,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-for (const file of [".env.local", ".env"]) {
+// ENV_FILE=.env.vercel picks one file instead (used to run a script against production).
+const envFiles = process.env.ENV_FILE ? [process.env.ENV_FILE] : [".env.local", ".env"];
+for (const file of envFiles) {
   const p = path.join(process.cwd(), file);
   if (!existsSync(p)) continue;
   for (const line of readFileSync(p, "utf8").split(/\r?\n/)) {

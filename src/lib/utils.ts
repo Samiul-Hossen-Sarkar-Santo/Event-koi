@@ -27,6 +27,18 @@ export function escapeRegex(input: string): string {
   return input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * A same-site path that is safe to redirect to after sign-in, or null. Browsers read
+ * "//host" and "/\host" as another website and drop tabs and line breaks from links,
+ * so anything with a backslash or a control character is refused as well.
+ */
+export function safeRedirectPath(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 300) return null;
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  if (/[\\\u0000-\u001f\u007f]/.test(value)) return null;
+  return value;
+}
+
 /** True if the value is an http(s) URL. Rejects javascript:, data:, etc. */
 export function isHttpUrl(value: string): boolean {
   try {

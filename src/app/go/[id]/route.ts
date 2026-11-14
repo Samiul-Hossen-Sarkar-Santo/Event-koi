@@ -1,7 +1,7 @@
 import { NextResponse, after, connection } from "next/server";
 import { recordVisit, registrationTarget } from "@/server/services/events";
 import { getCurrentUser } from "@/server/auth/session";
-import { getVisitorKey } from "@/server/security/request";
+import { getClientIp, getVisitorKey } from "@/server/security/request";
 import { isHttpUrl } from "@/lib/utils";
 
 /**
@@ -18,8 +18,8 @@ export async function GET(req: Request, ctx: RouteContext<"/go/[id]">) {
   }
   const viewer = await getCurrentUser();
   if (viewer?.id !== target.organizerId) {
-    const visitor = await getVisitorKey(viewer?.id);
-    after(() => recordVisit(id, "register", visitor).catch(() => false));
+    const [visitor, ip] = await Promise.all([getVisitorKey(viewer?.id), getClientIp()]);
+    after(() => recordVisit(id, "register", visitor, "direct", new Date(), ip).catch(() => false));
   }
   const res = NextResponse.redirect(target.url, 302);
   res.headers.set("Referrer-Policy", "origin");

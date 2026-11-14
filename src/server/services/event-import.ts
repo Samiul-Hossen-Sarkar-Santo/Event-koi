@@ -1,8 +1,13 @@
 import "server-only";
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import http from "node:http";
+import https from "node:https";
+import zlib from "node:zlib";
+import { lookup as dnsLookup, type LookupAddress } from "node:dns";
+import { isIP, type LookupFunction } from "node:net";
+import type { Readable } from "node:stream";
 import { env } from "../env";
 import { AppError } from "../errors";
+import { isPublicAddress } from "../security/net";
 import { fromBrightData, isFacebookUrl, parseEventHtml, parseEventText, type ImportedEvent } from "@/lib/event-import";
 import { LIMITS } from "@/lib/constants";
 
@@ -11,22 +16,20 @@ const PAGE_MAX_BYTES = 2 * 1024 * 1024;
 const BRIGHTDATA_DATASET = "gd_m14sd0to1jz48ppm51"; // Facebook events
 
 /* ------------------------------ Safe fetching ------------------------------ */
+/*
+ * The importer fetches links that organizers type in, so it must never be usable to
+ * reach private machines (server-side request forgery). Two layers:
+ *   1. assertPublicUrl: scheme, port and literal-address checks with friendly errors.
+ *   2. guardedLookup: the connection itself only ever goes to an address that was
+ *      checked, so a hostname cannot pass the check and then resolve somewhere
+ *      private a moment later (DNS rebinding).
+ * Redirects are followed by hand and every hop goes through both layers again.
+ */
 
-function isPrivateAddress(ip: string): boolean {
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split(".").map(Number);
-    return (
-      a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) || a >= 224
-    );
-  }
-  const v = ip.toLowerCase();
-  if (v === "::" || v === "::1") return true;
-  if (v.startsWith("::ffff:")) return isPrivateAddress(v.slice(7));
-  return /^(fc|fd|fe8|fe9|fea|feb|ff)/.test(v);
-}
+const BLOCKED = "That link cannot be imported.";
+const UNREACHABLE = "We could not reach that website. Check the link and try again.";
 
-async function assertPublicUrl(raw: string): Promise<URL> {
+function assertPublicUrl(raw: string): URL {
   let url: URL;
   try {
     url = new URL(raw);
@@ -34,52 +37,105 @@ async function assertPublicUrl(raw: string): Promise<URL> {
     throw new AppError("That does not look like a valid link.");
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new AppError("Only http and https links can be imported.");
-  if (url.username || url.password) throw new AppError("That link cannot be imported.");
-  if (url.port && url.port !== "80" && url.port !== "443") throw new AppError("That link cannot be imported.");
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) throw new AppError("That link cannot be imported.");
-  const addrs = isIP(host) ? [{ address: host }] : await lookup(host, { all: true }).catch(() => []);
-  if (!addrs.length) throw new AppError("We could not reach that website. Check the link and try again.");
-  if (addrs.some((a) => isPrivateAddress(a.address))) throw new AppError("That link cannot be imported.");
+  if (url.username || url.password) throw new AppError(BLOCKED);
+  if (url.port && url.port !== "80" && url.port !== "443") throw new AppError(BLOCKED);
+  const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) throw new AppError(BLOCKED);
+  if (isIP(host) && !isPublicAddress(host)) throw new AppError(BLOCKED);
   return url;
+}
+
+/** DNS lookup that refuses to hand back any non-public address. Used for the real connection. */
+const guardedLookup: LookupFunction = (hostname, options, callback) => {
+  dnsLookup(hostname, { ...options, all: true }, (err, result) => {
+    const addresses = (Array.isArray(result) ? result : []) as LookupAddress[];
+    if (err || !addresses.length) return callback(err ?? new Error("ENOTFOUND"), "", 0);
+    if (addresses.some((a) => !isPublicAddress(a.address))) {
+      return callback(Object.assign(new Error("Blocked non-public address"), { code: "EK_BLOCKED" }), "", 0);
+    }
+    if (options.all) callback(null, addresses);
+    else callback(null, addresses[0].address, addresses[0].family);
+  });
+};
+
+type RawResponse = { status: number; location: string | null; type: string; body: Buffer };
+
+/** One GET request (no redirects) with a pinned DNS lookup, a timeout and a size cap on the decoded body. */
+function guardedGet(url: URL, opts: { maxBytes: number; accept: string; timeoutMs: number }): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    const req = (url.protocol === "https:" ? https : http).request(
+      url,
+      {
+        method: "GET",
+        agent: false,
+        lookup: guardedLookup,
+        signal: AbortSignal.timeout(opts.timeoutMs),
+        headers: { "user-agent": UA, accept: opts.accept, "accept-language": "en-US,en;q=0.8,bn;q=0.6", "accept-encoding": "gzip, deflate, br" },
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const location = typeof res.headers.location === "string" ? res.headers.location : null;
+        if (status < 200 || status >= 300) {
+          res.resume();
+          return resolve({ status, location, type: "", body: Buffer.alloc(0) });
+        }
+        const tooLarge = () => {
+          req.destroy();
+          reject(new AppError("That file is too large to import."));
+        };
+        if (Number(res.headers["content-length"] ?? 0) > opts.maxBytes) return tooLarge();
+        const encoding = String(res.headers["content-encoding"] ?? "").trim().toLowerCase();
+        const body: Readable =
+          encoding === "gzip" || encoding === "x-gzip"
+            ? res.pipe(zlib.createGunzip())
+            : encoding === "deflate"
+              ? res.pipe(zlib.createInflate())
+              : encoding === "br"
+                ? res.pipe(zlib.createBrotliDecompress())
+                : res;
+        const chunks: Buffer[] = [];
+        let size = 0;
+        body.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > opts.maxBytes) return tooLarge();
+          chunks.push(chunk);
+        });
+        body.on("end", () => resolve({ status, location, type: String(res.headers["content-type"] ?? ""), body: Buffer.concat(chunks) }));
+        body.on("error", reject);
+        res.on("error", reject);
+        res.on("aborted", () => reject(new Error("aborted")));
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
 }
 
 /** GET a public URL with redirects re-checked, a timeout and a size cap. */
 async function safeFetch(raw: string, opts: { maxBytes: number; accept: string; timeoutMs?: number }): Promise<{ url: string; type: string; body: Buffer }> {
   let current = raw;
   for (let hop = 0; hop < 5; hop++) {
-    const url = await assertPublicUrl(current);
-    const res = await fetch(url, {
-      redirect: "manual",
-      headers: { "user-agent": UA, accept: opts.accept, "accept-language": "en-US,en;q=0.8,bn;q=0.6" },
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000),
-    }).catch(() => {
-      throw new AppError("We could not reach that website. Check the link and try again.");
+    const url = assertPublicUrl(current);
+    const res = await guardedGet(url, { maxBytes: opts.maxBytes, accept: opts.accept, timeoutMs: opts.timeoutMs ?? 10_000 }).catch((err: unknown) => {
+      if (err instanceof AppError) throw err;
+      throw new AppError((err as { code?: string })?.code === "EK_BLOCKED" ? BLOCKED : UNREACHABLE);
     });
-    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
-      current = new URL(res.headers.get("location")!, url).toString();
+    if (res.status >= 300 && res.status < 400 && res.location) {
+      try {
+        current = new URL(res.location, url).toString();
+      } catch {
+        throw new AppError(UNREACHABLE);
+      }
       continue;
     }
-    if (!res.ok || !res.body) throw new AppError("That page could not be opened (it may be private or need a login).");
-    const len = Number(res.headers.get("content-length") ?? 0);
-    if (len > opts.maxBytes) throw new AppError("That file is too large to import.");
-    const chunks: Buffer[] = [];
-    let size = 0;
-    const reader = res.body.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > opts.maxBytes) {
-        await reader.cancel();
-        throw new AppError("That file is too large to import.");
-      }
-      chunks.push(Buffer.from(value));
-    }
-    return { url: url.toString(), type: res.headers.get("content-type") ?? "", body: Buffer.concat(chunks) };
+    if (res.status < 200 || res.status >= 300) throw new AppError("That page could not be opened (it may be private or need a login).");
+    return { url: url.toString(), type: res.type, body: res.body };
   }
   throw new AppError("That link redirects too many times.");
 }
+
+/** Exposed for tests only. */
+export const __test = { assertPublicUrl, guardedLookup, guardedGet };
 
 /* ------------------------------ Sources ------------------------------ */
 

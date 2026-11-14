@@ -50,6 +50,7 @@ export async function sponsorInquiryAction(_prev: ActionResult, formData: FormDa
     const ip = await getClientIp();
     await enforceRateLimit(`inquiry:ip:${ip}`, ...RATE_LIMITS.inquiryPerIp);
     const data = parseForm(inquirySchema, formData);
+    await enforceRateLimit(`inquiry:event:${eventId}`, ...RATE_LIMITS.inquiryPerEvent, "This event has received a lot of inquiries today. Please try again tomorrow.");
     await createInquiry(eventId, { company: data.company, contactName: data.contactName, email: data.email, phone: data.phone, message: data.message, locale: await getRequestLang() });
     return { ok: true, message: "Thanks! Your inquiry was sent to the organizers. They will contact you by email." };
   } catch (err) {

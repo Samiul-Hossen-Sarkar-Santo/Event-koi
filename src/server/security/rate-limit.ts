@@ -50,8 +50,14 @@ export const RATE_LIMITS = {
   eventCreatePerUser: [10, 24 * 60 * 60],
   uploadPerUser: [30, 60 * 60],
   favoritePerUser: [120, 60 * 60],
-  viewPerIpEvent: [1, 30 * 60],
-  clickPerIpEvent: [3, 60 * 60],
+  // New anonymous views / register clicks counted for one event from one network address.
+  // Generous enough for a campus that shares one address, low enough to stop fake numbers.
+  anonViewsPerIpEvent: [40, 60 * 60],
+  anonClicksPerIpEvent: [40, 60 * 60],
+  // Every sponsor inquiry emails the event's team, so each event has a daily ceiling too.
+  inquiryPerEvent: [20, 24 * 60 * 60],
+  // The Facebook importer is a paid service (billed per record).
+  facebookImportPerUser: [10, 24 * 60 * 60],
   contactPerIp: [5, 60 * 60],
   importPerUser: [20, 60 * 60],
 } as const satisfies Record<string, readonly [number, number]>;

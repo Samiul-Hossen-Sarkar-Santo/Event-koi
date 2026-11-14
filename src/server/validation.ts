@@ -27,6 +27,18 @@ const optionalUrl = z
   .default("")
   .refine((v) => v === "" || httpUrl.safeParse(v).success, "Enter a valid link starting with https://");
 
+/**
+ * A person's display name. It is quoted in emails the site sends (for example the
+ * confirmation email to an address the person typed in), so it must not be usable to
+ * smuggle a link or a second line into them.
+ */
+const personName = z
+  .string()
+  .trim()
+  .min(2, "Enter your name")
+  .max(80)
+  .refine((v) => !/[\r\n\t]|https?:|www\.|:\/\/|[<>]/i.test(v), "Enter your name without links or special symbols");
+
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address").max(254));
 
 export const passwordSchema = z
@@ -69,7 +81,7 @@ const checkbox = z
 
 export const signupSchema = z
   .object({
-  name: z.string().trim().min(2, "Enter your name").max(80),
+  name: personName,
   username: usernameSchema,
   email: emailSchema,
   password: passwordSchema,
@@ -130,7 +142,7 @@ const tagList = z
   );
 
 export const profileSchema = z.object({
-  name: z.string().trim().min(2, "Enter your name").max(80),
+  name: personName,
   bio: optionalText(LIMITS.bioMax),
   university: optionalText(120),
   organization: optionalText(120),
@@ -268,8 +280,13 @@ export const answerSchema = z.object({
 });
 
 export const inquirySchema = z.object({
-  company: z.string().trim().min(2, "Enter the company or brand name").max(120),
-  contactName: z.string().trim().min(2, "Enter your name").max(80),
+  company: z
+    .string()
+    .trim()
+    .min(2, "Enter the company or brand name")
+    .max(120)
+    .refine((v) => !/[\r\n\t]|https?:|www\.|:\/\/|[<>]/i.test(v), "Enter the company name without links or special symbols"),
+  contactName: personName,
   email: emailSchema,
   phone: optionalText(30),
   message: z.string().trim().min(20, "Write at least 20 characters").max(LIMITS.inquiryMax),
@@ -284,7 +301,7 @@ export const reportSchema = z.object({
 });
 
 export const contactSchema = z.object({
-  name: z.string().trim().min(2, "Enter your name").max(80),
+  name: personName,
   email: emailSchema,
   topic: z.enum(["general", "support", "organizer", "legal", "privacy", "partnership"]),
   message: z.string().trim().min(20, "Write at least 20 characters").max(3000),
